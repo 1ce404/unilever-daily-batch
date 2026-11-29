@@ -56,8 +56,8 @@ def hold(a,cfg):
  for key in plan['keys']:
   if key not in st.videos or st.videos[key]['brief_id']!=a.brief:raise RuntimeError('Hold scope mismatch')
  if a.dry_run:save(out/'plan.json',plan);print('DRY-RUN hold',len(plan['keys']),'owned videos; preserve demo, raw files and old share for audit');return
- from sync_skill import assert_current
- assert_current(Path(__file__).resolve().parent.parent)
+ from sync_skill import assert_local
+ assert_local(Path(__file__).resolve().parent.parent)
  if read(out/'plan.json')!=plan:raise RuntimeError('Hold dry-run mismatch')
  receipt=out/'applied.json'
  if receipt.exists():
@@ -228,9 +228,14 @@ def budget(a,cfg):
  if not a.dry_run:raise RuntimeError('Budget requires --dry-run; no paid operations here')
  st=cb.State(a.run);b=next(x for x in cb.load_briefs(a.run) if x['brief_id']==a.brief)
  if demo_problem(b):raise RuntimeError(demo_problem(b))
+ from production_diversity import plan_issues as diversity_plan_issues
+ problems=diversity_plan_issues(b,cfg['products'][b['product_key']].get('clipo_product_id'))
+ if problems:raise RuntimeError('；'.join(problems))
  sid=st.data['briefs'][a.brief]['script_id'];script=cb.api('GET','/video-scripts/'+sid);root=Path(a.run)/'task-bulk';root.mkdir(exist_ok=True)
  save(root/(a.brief+'-script.json'),script);save(root/(a.brief+'-library.json'),cb.list_segments(script['product_id']));save(root/'styles.json',pages('/resource/subtitle-style'))
- music=read(Path(a.run)/'clipo/task-inventory/bgm.json');save(root/'music.json',music)
+ from bgm_policy import rule_for,live_pool
+ bgm_rule=rule_for(script['product_id'])
+ music=live_pool(bgm_rule,cb.api,b)[0] if bgm_rule else read(Path(a.run)/'clipo/task-inventory/bgm.json');save(root/'music.json',music)
  ids=(cfg.get('batch_native_variants') or {}).get('upper_effect_ids') or []
  if len(ids)<3 or len(set(ids))!=len(ids):raise RuntimeError('At least three distinct current inspected title templates required')
  save(root/'fonts.json',read(Path(a.run)/'clipo/task-inventory/fonts.json'))
@@ -241,8 +246,10 @@ def budget(a,cfg):
  if n!=b['quantity']-1:raise RuntimeError('Only remaining quota after one approved demo')
  offset=max([int(k.rsplit('-V',1)[1]) for k in st.videos if k.startswith(a.brief+'-V')],default=1)
  keys=[a.brief+f'-V{i:02d}' for i in range(offset+1,offset+n+1)]
- save(root/(a.brief+'-budget.json'),{'at':time.time(),'keys':keys,'quantity':n,'whole_tts':n,'speed':1.4,'authorization':b.get('demo_approval') or b.get('checked_batch_authorization'),'source':'full current tag libraries, no fixed real pool'})
- print('DRY-RUN',a.brief,'new videos',n,'whole TTS',n,'native voice/style/music choices',len(script['config']['tts']['voices']),len(script['config']['subtitle_style']['style_ids']),len(script['config']['bgm']['props']['ids']),flush=True)
+ from caliber_voices import policy as caliber_policy
+ caliber_rule=caliber_policy(script['product_id'])
+ save(root/(a.brief+'-budget.json'),{'at':time.time(),'keys':keys,'quantity':n,'whole_tts':n,'speed':(1.2 if caliber_rule and not b.get('caliber_voice_fallback_reason') else 1.4),'authorization':b.get('demo_approval') or b.get('checked_batch_authorization'),'source':'full current tag libraries, no fixed real pool'})
+ print('DRY-RUN',a.brief,'new videos',n,'whole TTS',n,'native voice/style/music choices',len(script['config']['tts']['voices']),len(script['config']['subtitle_style']['style_ids']),(len(music) if bgm_rule else len(script['config']['bgm']['props']['ids'])),flush=True)
 
 def allocate(a,cfg):
  """Register a visually reviewed whole-batch source plan; no paid calls or state fabrication."""
@@ -328,7 +335,11 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  allocation=read(assets/(b['brief_id']+'-source-allocation.json'))
  if allocation['budget_at']!=plan['at'] or key not in allocation['plan']['videos']:raise RuntimeError('整组人物/造型与源频次分配尚未实际复核；禁止无分配直接随机生产')
  cfg={**cfg,'source_highlight_windows':{**cfg.get('source_highlight_windows',{}),**allocation['plan'].get('source_windows',{})}}
- voice=script['config']['tts']['voices'][i%len(script['config']['tts']['voices'])];body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':1.4},'force':False};receipt=work/'tts.json';intent=work/'tts-intent.json'
+ from caliber_voices import native_choice
+ choice=native_choice(script,cfg['products'][b['product_key']]['clipo_product_id'],key,b)
+ voice,speed=choice if choice else (script['config']['tts']['voices'][i%len(script['config']['tts']['voices'])],1.4)
+ v['voice_synthesis_parameters']={'voice_type':voice['voice_type'],'speed_ratio':speed,'evidence':str(work/'tts-intent.json')}
+ body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=work/'tts.json';intent=work/'tts-intent.json'
  if receipt.exists():
   if read(intent)!=body:raise RuntimeError('Bulk TTS cached input changed')
   tts=read(receipt)
@@ -356,7 +367,13 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
    if highlighted:
     if style.get('textColor')=='#000000':highlighted='#8F5700' if highlighted=='#FFD36A' else '#944868'
     x['props']['text_color']=highlighted
- musicid=script['config']['bgm']['props']['ids'][i%len(script['config']['bgm']['props']['ids'])];music=next(x for x in read(assets/'music.json') if x['id']==musicid)
+ from bgm_policy import rule_for,live_pool
+ bgm_rule=rule_for(cfg['products'][b['product_key']]['clipo_product_id'])
+ if bgm_rule:
+  current_music,_=live_pool(bgm_rule,api_module.api,b);music=current_music[i%len(current_music)]
+ else:
+  musicid=script['config']['bgm']['props']['ids'][i%len(script['config']['bgm']['props']['ids'])];music=next(x for x in read(assets/'music.json') if x['id']==musicid)
+ musicid=music['id']
  for x in draft['clips']:
   if x['trackId']=='audio':x['props']['src']=music['url']
  fonts=read(assets/'fonts.json');fontids=script['config']['subtitle_style'].get('font_ids') or []

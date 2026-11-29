@@ -29,8 +29,7 @@
     "verified_on": "2026-11-17"
   },
   "cta_required": [
-    "直播间",
-    "链接"
+    "直播间"
   ],
   "banned_words": [],
   "warn_words": [
@@ -102,5 +101,18 @@
     "网梗-3",
     "闻香味",
     "雪松调"
+  ],
+  "cta_target": "live_room",
+  "cta_sticker_category": "戳直播间头像-箭头",
+  "cta_forbidden_phrases": [
+    "戳小黄车",
+    "点击小黄车",
+    "戳商品卡",
+    "点击商品卡",
+    "戳链接",
+    "戳下方链接",
+    "点下方链接",
+    "点击链接",
+    "点击下方链接"
   ]
 }

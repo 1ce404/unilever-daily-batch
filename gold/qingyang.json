@@ -1,5 +1,5 @@
 {
-  "_note": "范本库。confirmed = 用户确认过的写法标准，优先仿写；provisional = 团队已交付但没有投放数据，里面的具体场景素材可能接不住。用户确认或标⭐后改 confirmed，有爆款数据的放最前面。仿写只学结构、句子功能和口吻，事实以 config 为准。每条有 `product`（2x / huxi / selenium），写稿和查照抄只比同一个产品的。huxi、selenium 目前只有团队稿改出来的 provisional，等用户确认一批再标 confirmed",
+  "_note": "范本库。confirmed = 用户确认过的写法标准，优先仿写；provisional = 团队已交付但没有投放数据，里面的具体场景素材可能接不住。用户确认或标⭐后改 confirmed，有爆款数据的放最前面。仿写只学结构、句子功能和口吻，事实以 config 为准。每条有 `product`（2x / huxi / huxi_teen / selenium），写稿和查照抄只比同一个产品的。huxi、selenium 目前只有团队稿改出来的 provisional，等用户确认一批再标 confirmed；huxi_teen为青少年海盐控油单瓶，目前没有独立已审范本，不复用成人套组事实或授权。",
   "scripts": [
     {
       "id": "Y26-1102-B01",

@@ -161,5 +161,18 @@
   ],
   "_footage_tags_note": "2026-11-16 有可用素材的标签；带❌的团队标了不用，没放进来。brief 分段的 visual_tags 只能从这里挑",
   "concern_word": "肌肤",
-  "_concern_note": "任务卡里「头发状态」换成「肌肤状态」（护肤品）"
+  "_concern_note": "任务卡里「头发状态」换成「肌肤状态」（护肤品）",
+  "cta_target": "live_room",
+  "cta_sticker_category": "戳直播间头像-箭头",
+  "cta_forbidden_phrases": [
+    "戳小黄车",
+    "点击小黄车",
+    "戳商品卡",
+    "点击商品卡",
+    "戳链接",
+    "戳下方链接",
+    "点下方链接",
+    "点击链接",
+    "点击下方链接"
+  ]
 }

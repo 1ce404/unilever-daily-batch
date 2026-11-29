@@ -29,8 +29,8 @@ def main():
   save('before.json',current);save('proposed.json',{'prompt':wanted});save('budget.json',{'at':time.time(),'hash':sig});print('DRY-RUN 1 authorized review clause; no generation/render; other prompt text preserved');return
  prior=json.loads(budget.read_text())
  if prior['hash']!=sig or time.time()-prior['at']>3600:raise RuntimeError('Missing exact recent clause dry-run')
- from sync_skill import assert_current
- assert_current(Path(__file__).resolve().parent.parent)
+ from sync_skill import assert_local
+ assert_local(Path(__file__).resolve().parent.parent)
  if request.exists():raise RuntimeError('Prior prompt write uncertain; reconcile before retry')
  save('intent.json',{'hash':sig,'authorization':auth,'prompt':wanted});cb.api('PUT',path+'/'+plan['prompt_type'],{'prompt':wanted},tries=1)
  after=next(x for x in cb.api('GET',path) if x['prompt_type']==plan['prompt_type'])

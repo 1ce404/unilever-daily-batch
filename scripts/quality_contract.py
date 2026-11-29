@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------- 文件契约 ----------
 # [INPUT]: 依赖品牌质量配置、原生脚本与草稿、真实素材和逐处花字成片验收凭据。
-# [OUTPUT]: 提供配置、单片、整组与交付质量检查；不要求开头素材数量匹配交付条数。
+# [OUTPUT]: 提供配置、单片、整组与交付质量检查；按实质视觉分组核开头/正文/结尾/包装差异，不以候选数代替实际。
 # [POS]: scripts 的配置级质量契约；由 qc 与生产入口调用，不写共享资源。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """[INPUT] Brand quality contract, current Clipo script/cut and actual source metadata.
@@ -25,6 +25,17 @@ def config_issues(script,b,cfg,library=(),sound_ids=None,approved_pilot_ids=()):
  if not rules:return []
  out=[];c=script.get('config') or {};q=max(1,int(b.get('quantity',1)));style=(c.get('subtitle_style') or {}).get('style_ids') or [];music=(c.get('bgm') or {}).get('props',{}).get('ids') or [];voices=(c.get('tts') or {}).get('voices') or []
  for label,have,need in [('原生字体',len(set((c.get('subtitle_style') or {}).get('font_ids') or [])),rules.get('min_fonts',1)),('原生字幕样式',len(set(style)),rules['min_subtitle_styles']),('BGM',len(set(music)),rules['min_bgm']),('音色候选',len({x.get('id') or x.get('voice_type') for x in voices}),rules['min_voice_choices'])]:
+  if label=='BGM':
+   from bgm_policy import rule_for,script_issues,override
+   bgm_rule=rule_for(script.get('product_id'))
+   if bgm_rule:
+    out+=script_issues(script,bgm_rule,b)
+    if (c.get('bgm') or {}).get('mode')=='category' or override(b):continue  # Current category pool is resolved live at creation/preparation.
+  if label=='音色候选':
+   from caliber_voices import policy as caliber_policy,script_issues as caliber_script_issues
+   voice_rule=caliber_policy(script.get('product_id'))
+   if voice_rule and not b.get('caliber_voice_fallback_reason'):
+    out+=caliber_script_issues(script,voice_rule,b);continue
   if q>1 and have<need:out.append(f'{label}实际只绑定{have}个，批量要求至少{need}个')
  meta={x['id']:x for x in library};upper=0
  for i,s in enumerate(script.get('segments',[])):
@@ -63,10 +74,23 @@ def cut_facts(d):
  spoken=re.sub(r'[^\w\u4e00-\u9fff]','',''.join(x.get('props',{}).get('text','') for x in cues)).lower()
  return {'font_family':cues[0].get('props',{}).get('font_family') if cues else None,'copy_signature':hashlib.sha256(spoken.encode()).hexdigest() if spoken else None,'upper_title_count':len(upper_codes),'upper_style_signature':upper_sig,'style_signature':sig,'uniform':bool(styles) and all(x==styles[0] for x in styles),'bgm_source':urlparse(music.get('props',{}).get('src','')).path,'voice_tracks':sum(x.get('trackId')=='voiceover' for x in clips)}
 
-def cut_issues(d,cfg):
+def cut_issues(d,cfg,product_id=None,subtitle_mode=None,subtitle_policy=None):
+ from subtitle_modes import policy_for_product,draft_issues as modes_issues
+ modes=subtitle_policy if subtitle_policy is not None else policy_for_product(product_id)
+ out=modes_issues(d,modes,subtitle_mode or 'mixed') if modes else []
+ from font_rotation import enabled as font_enabled,draft_issues as font_issues
+ if font_enabled(product_id):out+=font_issues(d)
+ from sound_events import enabled as sound_enabled,draft_issues as sound_issues
+ if sound_enabled(product_id):out+=sound_issues(d)
+ from caption_segmentation import enabled as caption_enabled,draft_issues as caption_issues,terms_for
+ strict_captions=caption_enabled(product_id)
+ if strict_captions:out+=caption_issues(d,terms_for(product_id,cfg=cfg))
+ from production_diversity import enabled as diversity_enabled,draft_issues as material_issues
+ strict_diversity=diversity_enabled(product_id)
+ if strict_diversity:out+=material_issues(d)
  rules=contract(cfg)
- if not rules:return []
- out=[];seen={};end=0;facts=cut_facts(d)
+ if not rules:return out
+ seen={};end=0;facts=cut_facts(d)
  cues=sorted([x for x in d.get('clips',[]) if x.get('trackId')=='overlay'],key=lambda x:x.get('from',0));words=[re.sub(r'[^\w\u4e00-\u9fff]','',x.get('props',{}).get('text','')) for x in cues];whole=''.join(words);boundaries=[];offset=0
  for word in words[:-1]:offset+=len(word);boundaries.append(offset)
  for term in rules.get('caption_protected_terms',[]):
@@ -79,25 +103,36 @@ def cut_issues(d,cfg):
   if rules.get('upper_single_line') and any(c in x['props']['params']['text'] for c in '\n\r'):out.append('上方花字未满足单行要求')
  for x in sorted([x for x in d.get('clips',[]) if x.get('trackId')=='main'],key=lambda x:x.get('from',0)):
   path=urlparse(x.get('props',{}).get('src','')).path
-  if path in seen:out.append(f"片内重复源素材：{x['id']} / {seen[path]}")
+  if path in seen and not strict_diversity:out.append(f"片内重复源素材：{x['id']} / {seen[path]}")
   seen[path]=x['id']
   if x['from']!=end:out.append('主画面时间线有空洞或重叠')
   end=x['from']+x['durationInFrames']
  if end!=d.get('composition',{}).get('durationInFrames'):out.append('主画面未覆盖整片')
- if rules.get('subtitle_uniform_within_video') and not facts['uniform']:out.append('一条片内原生主字幕样式不统一')
+ if rules.get('subtitle_uniform_within_video') and not facts['uniform'] and not (modes and (subtitle_mode or 'mixed')=='mixed'):out.append('一条片内原生主字幕样式不统一')
  for x in d.get('clips',[]):
   if x.get('trackId')!='overlay':continue
   p=x.get('props',{});text=p.get('text','');units=sum(.5 if ord(c)<128 else 1 for c in text if not c.isspace())
-  if '\n' in text or '\r' in text or units>rules['subtitle_max_units']:out.append('主字幕未满足单行短句要求')
+  if '\n' in text or '\r' in text or (not strict_captions and units>rules['subtitle_max_units']):out.append('主字幕未满足单行短句要求')
   if p.get('font_size',0)>rules['subtitle_max_font_size']:out.append('主字幕字号超过已定上限')
   if p.get('top') is not None and p['top']<rules['subtitle_safe_top_percent']:out.append('主字幕位置进入人物上部区域，需调整并看图')
  if rules.get('whole_voice_required') and facts['voice_tracks']!=1:out.append('口播未采用整篇单轨合成；已批准的局部保真例外须任务留档')
  return list(dict.fromkeys(out))
 
 def batch_issues(b,videos,cfg):
+ from subtitle_modes import batch_issues as modes_batch_issues,policy_for_product
+ pid=((cfg.get('products') or {}).get(b.get('product_key')) or {}).get('clipo_product_id');modes=policy_for_product(pid)
+ out=modes_batch_issues(b,videos,cfg)
+ from font_rotation import batch_issues as font_batch_issues
+ out+=font_batch_issues(b,videos,cfg)
+ from flower_titles import batch_issues as flower_batch_issues
+ out+=flower_batch_issues(b,videos,cfg)
+ from sound_events import batch_issues as sound_batch_issues
+ out+=sound_batch_issues(b,videos,cfg)
+ from production_diversity import batch_issues as diversity_batch_issues
+ out+=diversity_batch_issues(b,videos,cfg)
  rules=contract(cfg)
- if not rules or len(videos)<2:return []
- facts=[v.get('quality_facts') for _,v in videos];out=[]
+ if not rules or len(videos)<2:return out
+ facts=[v.get('quality_facts') for _,v in videos]
  if any(x is None for x in facts):return ['整组真实字幕/BGM检查记录不完整']
  if rules.get('require_unique_batch_copy'):
   signatures=[f.get('copy_signature') for f in facts]
@@ -105,6 +140,9 @@ def batch_issues(b,videos,cfg):
   elif len(set(signatures))!=len(signatures):out.append(f'批量文案重复：{len(signatures)}条仅{len(set(signatures))}篇，画面/音色/包装变化不能代替文案变化')
  if len(videos)<int(b.get('quantity',1)):return out
  for label,key,need in [('字体','font_family',max(rules.get('min_fonts',1),(cfg.get('batch_native_variants') or {}).get('required_actual_fonts',0))),('字幕样式','style_signature',max(rules['min_subtitle_styles'],(cfg.get('batch_native_variants') or {}).get('required_actual_styles',0))),('BGM','bgm_source',max(rules['min_bgm'],(cfg.get('batch_native_variants') or {}).get('required_actual_bgm',0)))]:
+  from bgm_policy import override as bgm_override
+  if key=='bgm_source' and bgm_override(b).get('ids'):need=min(need,len(set(bgm_override(b)['ids'])))
+  if modes and key=='style_signature':continue  # Actual route checks supersede the old single-style count.
   n=len({f.get(key) for f in facts if f.get(key)})
   if n<min(len(facts),need):out.append(f'整组真实{label}仅{n}种，不能以候选配置数代替实际变化')
  need=(b.get('upper_title_variation') or {}).get('min_actual_sets',0)

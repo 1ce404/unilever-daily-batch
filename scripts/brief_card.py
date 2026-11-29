@@ -82,6 +82,15 @@ def card(cfg, run, brief, today):
            f"测试卖点：{brief.get('selling_point') or '（无，写机制）'}　人群：{brief.get('audience') or '通用'}（人群是标签，不念）"]
     if brief.get("schedule_notes"):
         out.append(f"排期备注：{brief['schedule_notes']}")
+    if prod.get("product_family") == "cyber":
+        out.append(f"Cyber产品范围：{brief.get('product_scope') or prod['product_scope']}；共用一个平台素材库，单品不混另一款卖点/外观/质地。")
+        if prod["product_scope"] == "combo":
+            for scope in ("green", "selenium"):
+                sku = cfg["products"][prod["scope_keys"][scope]]
+                out.append(f"  {sku['full_name']}：" + "；".join(x["say"] for x in sku["selling_points"].values()))
+                out.append(f"  对应外观：{'/'.join(sku['intro_footage'])}；质地：{'/'.join(sku['ingredient_footage'])}")
+        if brief.get("visual_product_order"):
+            out.append("本brief镜头顺序：绿蓬蓬在前，二硫化硒在后；分别写分段，不能合并成随机池。")
     if brief.get("template"):
         label = f"排期结构 {brief['structure']}" if brief.get("structure") else "用户给的结构"
         out.append(f"{label}：{brief['template']}（照这个顺序分段，下面的通用骨架只作参考）")

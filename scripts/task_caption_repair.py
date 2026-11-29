@@ -19,75 +19,10 @@ def norm(text):
     return re.sub(r'[^\w\u4e00-\u9fff]', '', text)
 
 
-def semantic_cues(tts, texts, fps, max_units=10, chunks=None):
-    whole = ''.join(norm(t) for t in texts)
-    tokens, position, punct = [], 0, set()
-    for item in tts.get('timeline', {}).get('items', []):
-        word = norm(item['text'])
-        if not word:
-            if re.search(r'[，。！？、；：,.!?;:]', item['text']):
-                punct.add(position)
-            continue
-        tokens.append({**item, 'a': position, 'b': position + len(word)})
-        position += len(word)
-        if re.search(r'[，。！？、；：,.!?;:]\s*$', item['text']):
-            punct.add(position)
-    if ''.join(norm(t['text']) for t in tokens).casefold() != whole.casefold():
-        raise RuntimeError('Cached native word timing differs from actual full copy')
-    atoms = sorted((m.start(), m.end()) for term in TERMS
-                   for m in re.finditer(re.escape(term), whole))
-    boundaries = {0, *[t['b'] for t in tokens]}
-    if chunks is None and any(a not in boundaries or b not in boundaries for a, b in atoms):
-        raise RuntimeError('A required name boundary bisects a native token; no guessed timing')
-    planned=[]
-    if chunks is not None:
-        if ''.join(norm(t) for t in chunks).casefold()!=whole.casefold() or any(not norm(t) or len(norm(t))>max_units for t in chunks):
-            raise RuntimeError('Explicit semantic chunks alter copy or exceed single-line limit')
-        offset=0
-        for text in chunks:
-            offset+=len(norm(text));planned.append(offset)
-        if any(z not in boundaries or any(a<z<b for a,b in atoms) for z in planned):
-            raise RuntimeError('Explicit chunk bisects a native token or required product term')
-    cues, cursor = [], 0
-    while cursor < len(whole):
-        stop = min(len(whole), cursor + max_units)
-        following = next(((a, b) for a, b in atoms if b > cursor), None)
-        if planned:
-            end=next(z for z in planned if z>cursor)
-        elif following and following[0] == cursor:
-            end = following[1]
-        elif following and following[0] < stop:
-            a, b = following
-            before = [z for z in punct if cursor < z <= a and z in boundaries]
-            if before:
-                end = min(before)
-            else:
-                end = b if a - cursor == 1 and b - cursor <= max_units else a
-        else:
-            ends = [b for b in boundaries if cursor < b <= stop
-                    and not any(a < b < z for a, z in atoms)]
-            if not ends:
-                raise RuntimeError('No single-line native token boundary')
-            semantic = [b for b in ends if b in punct and b - cursor >= 2]
-            end = min(semantic) if semantic else max(ends)
-            next_phrase = min((z for z in punct if z > end), default=len(whole))
-            if next_phrase - end in (1, 2):
-                earlier = [b for b in ends if b <= end-2]
-                if earlier:
-                    end = max(earlier)
-        selected = [t for t in tokens if t['b'] > cursor and t['a'] < end]
-        if not selected or selected[0]['a'] != cursor or selected[-1]['b'] != end:
-            raise RuntimeError('Caption would bisect native speech token')
-        start = int(selected[0]['start_ms'] * fps // 1000)
-        finish = int(selected[-1]['end_ms'] * fps // 1000)
-        if finish <= start:
-            raise RuntimeError('Invalid caption interval')
-        cues.append({'text': chunks[len(cues)] if chunks is not None else whole[cursor:end], 'from': start,
-                     'durationInFrames': finish - start})
-        cursor = end
-    for left, right in zip(cues, cues[1:]):
-        left['durationInFrames'] = min(left['durationInFrames'], right['from'] - left['from'])
-    return cues
+def semantic_cues(tts, texts, fps, max_units=12, chunks=None, protected_terms=None):
+    from caption_segmentation import native_cues, terms_for
+    return [{k:v for k,v in cue.items() if k not in ('char_start','char_end')}
+            for cue in native_cues(tts,texts,fps,protected_terms or terms_for(),max_units,chunks)]
 
 
 def reflow(draft, tts, texts, cfg, chunks=None):
@@ -107,8 +42,9 @@ def reflow(draft, tts, texts, cfg, chunks=None):
     base_color = ordinary['props'].get('text_color')
     captions = []
     from quality_contract import contract
-    maximum = contract(cfg).get('subtitle_max_units', 10)
-    for i, cue in enumerate(semantic_cues(tts, texts, draft['composition']['fps'], max_units=maximum, chunks=chunks)):
+    maximum = contract(cfg).get('subtitle_max_units', 12)
+    from caption_segmentation import terms_for
+    for i, cue in enumerate(semantic_cues(tts, texts, draft['composition']['fps'], max_units=maximum, chunks=chunks, protected_terms=terms_for(cfg=cfg))):
         c = copy.deepcopy(template)
         c.update(cue, id=f's-reflow-{i}', transitionIn=None, transitionOut=None, motion=None)
         c['props']['text'] = c.pop('text')
@@ -250,6 +186,10 @@ def main():
         for c in source_base['clips']:
             if c.get('component')=='RemotionClip':validate_code(c['props']['code'])
         draft = reflow(source_base, tts, v['texts'], cfg, chunks=plan.get('caption_chunks',{}).get(key))
+        from caption_segmentation import enabled as caption_enabled,preflight_existing,terms_for
+        brief=briefs[v['brief_id']];product=cfg['products'][brief['product_key']]
+        if caption_enabled(product.get('clipo_product_id')):
+            td.save(out/(key+'-caption-preflight.json'),preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,brief,cfg),cb.fetch_file))
         issues = cut_checks(briefs[v['brief_id']], draft, v.get('voice'))
         if issues:
             raise RuntimeError('Caption repair gate '+key+': '+str(issues))

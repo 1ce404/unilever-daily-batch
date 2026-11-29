@@ -130,8 +130,8 @@ def main():
    if status['status']!='success' or not media.exists():raise RuntimeError('No completed local composite')
    save(out/(item['key']+'-inspection.json'),{'passed':True,'item_hash':digest(item),'image_sha256':item['image_sha256'],'code_hash':hashlib.sha256(code_for(item).encode()).hexdigest(),'render_job_id':status['job_id'],'media_sha256':filehash(media),'reviewer':'Agent','review_note':a.review_note,'human_approved':False});print('Agent inspection recorded, human approval pending',item['key']);return
   if a.cmd=='render':
-   from sync_skill import assert_current
-   if not a.dry_run:assert_current(Path(__file__).resolve().parents[1])
+   from sync_skill import assert_local
+   if not a.dry_run:assert_local(Path(__file__).resolve().parents[1])
    receipt=out/('dryrun-'+digest([x['key'] for x in rows])[:12]+'.json');payload={'plan_hash':digest(plan),'keys':[x['key'] for x in rows],'code_hashes':{x['key']:hashlib.sha256(code_for(x).encode()).hexdigest() for x in rows}}
    if a.dry_run:save(receipt,{**payload,'at':time.time()});print('DRY-RUN cloud AI material composites',len(rows),payload['keys']);return
    prev=json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -160,8 +160,8 @@ def main():
     d=cb.api('GET','/render-jobs/'+json.loads(r.read_text())['job_id']);save(out/(item['key']+'-status.json'),d);print(item['key'],d['status'],d.get('error_message',''),flush=True)
     if d['status']=='success':cb.fetch_file(d['download_url'],out/(item['key']+'.mp4'))
   else:
-   from sync_skill import assert_current
-   if not a.dry_run:assert_current(Path(__file__).resolve().parents[1])
+   from sync_skill import assert_local
+   if not a.dry_run:assert_local(Path(__file__).resolve().parents[1])
    if a.dry_run:print('DRY-RUN register task-owned AI composites',len(rows));save(out/'register-dryrun.json',{'keys':[x['key'] for x in rows],'plan_hash':digest(plan),'at':time.time()});return
    dry=json.loads((out/'register-dryrun.json').read_text())
    if dry['keys']!=[x['key'] for x in rows] or dry['plan_hash']!=digest(plan) or time.time()-dry['at']>3600:raise RuntimeError('Need matching register dry-run')

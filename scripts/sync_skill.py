@@ -2,7 +2,7 @@
 # ---------- 文件契约 ----------
 # [INPUT]: 依赖 GitHub main、Git 凭据与本地提交或文件校验清单。
 # [OUTPUT]: 核验版本并原地更新 skill；不创建旧版备份，不覆盖已识别的本地改动。
-# [POS]: scripts 的安装更新入口；生产命令调用版本校验，运行数据不进入更新范围。
+# [POS]: 手动安装更新入口；日常生产只校验本地文件，不联网或覆盖本地修改。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """原地同步 Git 或复制安装；旧版从 GitHub 历史恢复，不保留本地备份包。"""
 import argparse,datetime,hashlib,json,os,shutil,subprocess,sys,tempfile,re
@@ -26,6 +26,18 @@ def latest(repo=REPO,branch=BRANCH):
  rows=git('ls-remote','--exit-code',repo,'refs/heads/'+branch).splitlines()
  if len(rows)!=1:raise RuntimeError('Could not resolve exact upstream branch')
  return rows[0].split()[0]
+def assert_local(root):
+ """Validate the working install without contacting or claiming parity with GitHub."""
+ root=Path(root).resolve()
+ for rel in ('SKILL.md','VERSION'):
+  if not (root/rel).is_file() or not (root/rel).read_text().strip():
+   raise RuntimeError('本地skill缺少有效文件 '+rel)
+ version=(root/'VERSION').read_text().strip();version_key(version)
+ revision=current(root)
+ state={'version':version,'base_commit':revision,'remote_checked':False}
+ print('使用本地Skill '+version+'；未联网核验main',flush=True)
+ return state
+
 def assert_current(root):
  root=Path(root);remote=latest();local=current(root)
  if (root/'.git').exists():

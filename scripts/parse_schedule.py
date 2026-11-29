@@ -8,6 +8,7 @@ Reads  runs/<day>/sources/schedule-<brand>.txt (old runs: schedule.txt), or conf
        the block that contains --date is used, each row becomes briefs of that 结构 (config.structures says what it is)
 Writes runs/<day>/schedule-<brand>.json every row for that date (incl. 新增 tables) + section notes
        runs/<day>/briefs/<id>.json      one stub per brief; the agent fills segments (brief_card.py shows what to write)
+       Cyber rows also carry product_scope and explicit green-first/yellow-after order; old brief files are never overwritten.
 """
 import argparse
 import json
@@ -19,9 +20,10 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import load_config, parse_table
+from cyber_scope import route_row
 
 COLS = {"日期": "date", "店铺": "store", "内容方向": "direction", "测试卖点": "selling_point",
-        "测试人群": "audience", "数量": "quantity", "总交付数量": "total"}
+        "测试人群": "audience", "数量": "quantity", "总交付数量": "total", "产品范围": "product_scope"}
 
 
 def sections(text):
@@ -101,6 +103,12 @@ def product_key(cfg, store):
     return None
 
 
+def resolve_row(row, cfg):
+    row = dict(row)
+    row["product_key"] = row.get("product_key") or product_key(cfg, row.get("store", "")) or product_key(cfg, row.get("direction", ""))
+    return route_row(row, cfg)
+
+
 def schedule_file(run, cfg):
     """每个品牌一份排期文件；旧的 run 只有共用的 schedule.txt。"""
     own = run / "sources" / f"schedule-{cfg['brand_key']}.txt"
@@ -136,6 +144,7 @@ def main():
         what = "这一周" if cfg.get("schedule_format") == "weekly" else f"{day.month}.{day.day}"
         raise SystemExit(f"排期里找不到 {what} 的行：排期可能还没更新到这一天")
 
+    rows = [resolve_row(row, cfg) for row in rows]
     (run / f"schedule-{cfg['brand_key']}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
     bdir = run / "briefs"
     bdir.mkdir(exist_ok=True)
@@ -161,6 +170,7 @@ def main():
                 "quantity": min(size, row["quantity"] - j * size),
                 "schedule_section": row["section"],
                 "schedule_notes": row["section_notes"],
+                **{field: row[field] for field in ("product_scope", "product_scope_source", "visual_product_order") if field in row},
                 **({"structure": row["structure"], "template": row["template"]} if row.get("structure") else {}),
                 "segments": [],
                 "status": "draft",

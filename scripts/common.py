@@ -1,13 +1,14 @@
 # ---------- 文件契约 ----------
 # [INPUT]: 依赖 Python 标准库读取配置、解析表格与计算文案指纹。
 #          通过 lark-cli 读取飞书文档；读取品牌、产品配置与金标脚本。
-# [OUTPUT]: 提供配置合并、卡审库读取、飞书读取、表格解析、分句与字幕宽度计算。
+# [OUTPUT]: 提供配置合并、同组产品继承（rules追加，其他字段覆盖）、卡审库读取、飞书读取、表格解析、分句与字幕宽度计算。
 #           提供 brief 筛选、文案、AIGC 素材与 demo 人审校验、品牌文件命名；demo 默认对所有品牌开启。
 # [POS]: scripts 的共享规则底座；排期、文案、人审与批量入口依赖它。
 #        人审凭据绑定文案指纹，防止改稿沿用旧批准。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """Shared helpers: config loading, Feishu fetch via lark-cli, HTML-ish table parsing, clause splitting."""
 import csv
+import copy
 import functools
 import html
 import json
@@ -28,6 +29,24 @@ def load_config(path_or_key):
     cfg.setdefault("products", {})
     for f in sorted((p.parent / p.stem).glob("*.json")):
         cfg["products"][f.stem] = json.loads(f.read_text())
+    raw = cfg["products"]
+    resolved = {}
+    def resolve(key, stack=()):
+        if key in resolved:
+            return resolved[key]
+        if key in stack:
+            raise ValueError("Product inheritance cycle: " + " -> ".join(stack + (key,)))
+        item = copy.deepcopy(raw[key])
+        parent = item.pop("extends", None)
+        if parent:
+            base = copy.deepcopy(resolve(parent, stack + (key,)))
+            rules = base.get("rules", []) + item.get("rules", [])
+            base.update(item)
+            base["rules"] = rules
+            item = base
+        resolved[key] = item
+        return item
+    cfg["products"] = {key: resolve(key) for key in raw}
     return cfg
 
 

@@ -1,0 +1,397 @@
+{
+  "product_ids": [
+    "6ad5a00843d91170f3d22588",
+    "6afae3446f30d38e72d8d47b",
+    "6adb4eaf5772ef9c43bab367",
+    "6affb6e6fcfeaaf9db29b59f",
+    "6acc50288fa0b9ed24e0a950",
+    "6ac87e784d9e201e06ec8844",
+    "6accbb248fa0b9ed24e0acd5",
+    "6afacdad444be1e093bbb55c",
+    "6afacdb0444be1e093bbb560",
+    "6afacdaf444be1e093bbb55e",
+    "6afacdae444be1e093bbb55d",
+    "6afacdb0444be1e093bbb55f",
+    "6afacdaa444be1e093bbb559",
+    "6afacdac444be1e093bbb55b",
+    "6afacdab444be1e093bbb55a",
+    "6afacda9444be1e093bbb557",
+    "6afacda9444be1e093bbb558",
+    "6afacda8444be1e093bbb556",
+    "6afacda7444be1e093bbb555",
+    "6afacda1444be1e093bbb54e",
+    "6afacda2444be1e093bbb550",
+    "6afacda3444be1e093bbb551",
+    "6afacda4444be1e093bbb552",
+    "6afacda6444be1e093bbb554",
+    "6afacda5444be1e093bbb553",
+    "6afacda1444be1e093bbb54f",
+    "6afacd9d444be1e093bbb549",
+    "6afacd9e444be1e093bbb54b",
+    "6afacd9d444be1e093bbb54a",
+    "6afacd9a444be1e093bbb546",
+    "6afacd9b444be1e093bbb547",
+    "6ad7121054c50df07d941a5b",
+    "6afacdb4444be1e093bbb565",
+    "6afacdb4444be1e093bbb564",
+    "6afacd99444be1e093bbb545",
+    "6afacd98444be1e093bbb544",
+    "6afacd97444be1e093bbb543",
+    "6afacd9c444be1e093bbb548",
+    "6afacdb5444be1e093bbb566",
+    "6afbe5286f30d38e72d9072e",
+    "6afacdb1444be1e093bbb561",
+    "6afacdb3444be1e093bbb563",
+    "6afacdb2444be1e093bbb562",
+    "6afacd8b444be1e093bbb540",
+    "6afacd96444be1e093bbb542",
+    "6afacd95444be1e093bbb541",
+    "6ab492285f27e4ecf18cdcd6"
+  ],
+  "excluded_product_ids": [
+    "6afaa2711e11d1a9bd53333d",
+    "6afacd9f444be1e093bbb54c",
+    "6afacda0444be1e093bbb54d",
+    "6afd14228391484d2dd7f63a"
+  ],
+  "categories": {
+    "black": [
+      {
+        "id": "6b07ee20aa460020bed0f4f6",
+        "name": "白字_黑描边",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#ffffff",
+          "layers": [
+            {
+              "color": "#4a4a4a",
+              "grow": 0.0556
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07ee20aa460020bed0f4f9",
+        "name": "黑字_白描边",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#000000",
+          "layers": [
+            {
+              "color": "#ffffff",
+              "grow": 0.0556
+            }
+          ]
+        },
+        "highlightStyle": null
+      }
+    ],
+    "blue": [
+      {
+        "id": "6b07ee20aa460020bed0f4fe",
+        "name": "白字_蓝底",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#ffffff",
+          "tile": {
+            "color": "#3a67ad",
+            "mode": "block",
+            "paddingX": 0.6,
+            "paddingY": 0.3,
+            "radius": 0.28
+          }
+        },
+        "highlightStyle": null
+      }
+    ],
+    "color": [
+      {
+        "id": "6b07f58ff91d01157ffff7fe",
+        "name": "蓝白双描边泡泡字",
+        "style": {
+          "fontWeight": 400,
+          "fill": {
+            "gradient": {
+              "angle": 180,
+              "stops": [
+                [
+                  0,
+                  "#ffffff"
+                ],
+                [
+                  0.55,
+                  "#ffffff"
+                ],
+                [
+                  1,
+                  "#ffe14d"
+                ]
+              ]
+            }
+          },
+          "layers": [
+            {
+              "color": "#5fd8cd",
+              "grow": 0.18
+            },
+            {
+              "color": "#ffffff",
+              "grow": 0.115
+            },
+            {
+              "color": "#0f6ad8",
+              "grow": 0.05
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07ee20aa460020bed0f4fc",
+        "name": "紫字_白底",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#4c4182",
+          "tile": {
+            "color": "#ffffff",
+            "mode": "block",
+            "paddingX": 0.6,
+            "paddingY": 0.3,
+            "radius": 0.28
+          }
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07ee20aa460020bed0f4fb",
+        "name": "蓝字_白描边",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#3ea0ec",
+          "layers": [
+            {
+              "color": "#ffffff",
+              "grow": 0.0417
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07ee1faa460020bed0f4eb",
+        "name": "红字_白描边",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#a03329",
+          "layers": [
+            {
+              "color": "#ffffff",
+              "grow": 0.0556
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a19",
+        "name": "冰蓝同色系",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#b7d9ee",
+          "layers": [
+            {
+              "color": "#8fc3e3",
+              "grow": 0.075,
+              "blur": 0.022,
+              "opacity": 0.9
+            },
+            {
+              "color": "#3f86c9",
+              "grow": 0.058
+            },
+            {
+              "color": "#3f86c9",
+              "grow": 0.01
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a17",
+        "name": "黄色贴纸",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#ffd21f",
+          "layers": [
+            {
+              "color": "#3a2116",
+              "grow": 0.15,
+              "offset": [
+                0.03,
+                0.04
+              ],
+              "blur": 0.014
+            },
+            {
+              "color": "#ffffff",
+              "grow": 0.15
+            },
+            {
+              "color": "#1b1108",
+              "grow": 0.04
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a16",
+        "name": "错位套印",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#fffdf6",
+          "layers": [
+            {
+              "color": "#9ec97a",
+              "grow": 0.135,
+              "offset": [
+                -0.055,
+                -0.06
+              ]
+            },
+            {
+              "color": "#8fb8ea",
+              "grow": 0.135,
+              "offset": [
+                0.055,
+                0.06
+              ]
+            },
+            {
+              "color": "#fdf3df",
+              "grow": 0.115
+            },
+            {
+              "color": "#8a5a2b",
+              "grow": 0.032
+            },
+            {
+              "color": "#f2c437",
+              "grow": 0.011
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a15",
+        "name": "绯红光晕",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#fff8f8",
+          "layers": [
+            {
+              "color": "#a30f2a",
+              "grow": 0.075,
+              "blur": 0.003
+            },
+            {
+              "color": "#ff4f7d",
+              "grow": 0.065,
+              "blur": 0.045,
+              "opacity": 0.95
+            },
+            {
+              "color": "#8d0b24",
+              "grow": 0.012
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a14",
+        "name": "白字绿立体",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#ffffff",
+          "layers": [
+            {
+              "color": "#f7edc4",
+              "grow": 0.115,
+              "repeat": {
+                "dx": 0.06,
+                "dy": 0.06,
+                "steps": 6
+              }
+            },
+            {
+              "color": "#2f7a24",
+              "grow": 0.1,
+              "repeat": {
+                "dx": 0.06,
+                "dy": 0.06,
+                "steps": 6
+              }
+            },
+            {
+              "color": "#7cc24a",
+              "grow": 0.1
+            },
+            {
+              "color": "#f4f1b8",
+              "grow": 0.02
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a13",
+        "name": "粉字奶油底",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#f8a9c8",
+          "layers": [
+            {
+              "color": "#fdf7e3",
+              "grow": 0.21
+            },
+            {
+              "color": "#0b0b0b",
+              "grow": 0.028
+            }
+          ]
+        },
+        "highlightStyle": null
+      },
+      {
+        "id": "6b07dbbc626ac52ff6d79a12",
+        "name": "黄字黑边",
+        "style": {
+          "fontWeight": 400,
+          "fill": "#ffd21f",
+          "layers": [
+            {
+              "color": "#0a0a0a",
+              "grow": 0.085
+            }
+          ]
+        },
+        "highlightStyle": null
+      }
+    ]
+  },
+  "uniform_weights": {
+    "black": 70,
+    "blue": 20,
+    "color": 10
+  },
+  "default_mode": "mixed",
+  "mode_ratio": null,
+  "font_size": 36,
+  "preserve_positions": true,
+  "live_library_required": true
+}

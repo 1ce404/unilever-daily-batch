@@ -3,6 +3,7 @@
 # [INPUT]: 依赖 common 的品牌配置、人审凭据与 brief 读取。
 #          依赖 lint_copy 的文案规则、aigc_materials 的素材绑定检查；footage_qc 提供源片探测与角标。
 #          通过 urllib 调用 Clipo Remix REST，读取并保存批次状态。
+#          CTA箭头写入仅允许标准分类并复用已有资源，不重建临时分类。
 # [OUTPUT]: 提供预检、提交、轮询、补量、复审、报告与分享命令；提交与补量只按 1 倍，凭 dry-run 收据才发送。
 #           本任务补充逐组包装要求传入建脚本、brief keep_terms保留与inspect-scripts只读配置快照。
 #           提供素材池、AIGC 绑定、成片下载与离线状态命令；poll/share 按 --brief 限定写入；画面同步先备份。
@@ -10,7 +11,7 @@
 #           状态合并保留批量条目引用；复审绑定最新输出并核对受理收据。
 #           按 brief 替换分享先备份，回读新版输出；保留旧独立链接。
 #           交付清单分列 AI 审核与用户复核，不以授权伪造通过数。
-#           开头可固定或复用同一合格切片；不按交付条数补开头、不自动换开头、不按开头重排交付。
+#           全SKU单片去重及同brief开头/正文/结尾/包装至少4种，先计划分配、素材不足确认补充。
 #           素材池可显式只选一条合格来源；素材风险与画面匹配检查保留。
 # [POS]: scripts 的批量生产入口；文案与素材检查委托兄弟模块，交付闸门委托 qc；错开钩子时保留合格来源。
 #        提交要求文案人审有效；用 AI 素材的须素材人审；所有品牌默认先出 1 条 demo，demo 人审后才量产。
@@ -62,6 +63,8 @@ CFG = None
 
 
 def api(method, path, body=None, timeout=180, tries=5):
+    from cta_categories import validate_write
+    validate_write(method, path, body)
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
     for attempt in range(tries):
         req = urllib.request.Request(BASE + path, data=data, method=method,
@@ -223,7 +226,14 @@ def cmd_preflight(cfg, run, args):
             print(f"   ⚠️ 平台产品描述里没有当前机制 {prod['mechanism']['spoken']}（描述会喂给 AI 审核，旧机制会导致误判）")
         prompts = {x["prompt_type"]: x for x in api("GET", f"/products/{pid}/prompts")}
         create = prompts.get("video_script_create") or {}
-        cats = re.findall(r"(?:贴图|音效)[:：][^“”\n]*“([^”]+)”", create.get("prompt") or "")
+        from sound_events import managed_prompt as managed_sound_prompt
+        event_audio=managed_sound_prompt(create.get('prompt'),pid)
+        category_text=create.get('prompt') or ''
+        if event_audio:
+            # Latest event-led audio rules supersede historical fixed audio examples;
+            # still verify sticker categories and live-check actual chosen SFX later.
+            category_text=re.sub(r'音效[:：][^\n]*','',category_text)
+        cats = re.findall(r"(?:贴图|音效)[:：][^“”\n]*“([^”]+)”", category_text)
         if cats:
             if catalogs is None:  # same for every product: fetch once
                 catalogs = {c["catalog"] for kind in ("sticker", "sound-effect") for c in api("GET", f"/resource/{kind}/catalog")}
@@ -247,7 +257,7 @@ def cmd_preflight(cfg, run, args):
                 print("   ❌ 建脚本提示词是平台默认：会自己搜音效（11.9 喷雾配进了泡泡、竖琴、闪亮声），配音字幕也和别的产品不一样。"
                       "先让用户把别的产品的提示词复制过来再生产")
                 bad = True
-            if "搜索相关音效" in (create.get("prompt") or ""):
+            if "搜索相关音效" in (create.get("prompt") or "") and not event_audio:
                 print("   ❌ 建脚本提示词允许「其他画面搜索相关音效」：会配进怪音效（11.05 定：其他画面不配置音效），告诉用户改")
                 bad = True
         out[key] = {"product_id": pid, "name": p["name"], "segments": total, "risky": risky, "tag_counts": counts,
@@ -266,6 +276,11 @@ def build_script(pid, brief, title):
     words. Then: title it after the schedule, turn on AI rewrite for every segment (user 11-05: CTA too), hand
     the reviewer-approved alternative phrasings to the rewrite as reference, and read it back. Any mismatch:
     delete the script and raise, nothing is generated."""
+    from production_diversity import plan_issues as diversity_plan_issues
+    problems=diversity_plan_issues(brief,pid)
+    if problems:raise RuntimeError('；'.join(problems))
+    from subtitle_modes import live_policy_for_product, apply_script as modes_script, script_issues as modes_script_issues
+    subtitle_modes_policy = live_policy_for_product(pid, api)
     segs = voiced(brief["segments"])
     lines = "\n".join(f"第{i + 1}段（{sg.get('title') or sg.get('role')}）：{seg_text(sg)}" for i, sg in enumerate(segs))
     req = (f"按下面已经人审通过的口播文案建脚本：一共 {len(segs)} 段，每段的口播文案逐字照抄，不改字、不加字、不合并、不拆分；"
@@ -273,11 +288,15 @@ def build_script(pid, brief, title):
     # 本任务逐组包装方案也须进入平台，不能只留在本地 brief。
     prod_plan = brief.get("production_plan") or {}
     fields = (("palette", "配色"), ("subtitle", "字幕包装"), ("bgm", "BGM"),
-              ("sound_effects", "音效"), ("transitions", "转场"), ("subtitle_rules", "字幕规则"))
+              ("sound_effects", "音效"), ("transitions", "转场"), ("subtitle_rules", "字幕规则"),
+              ("visual_decor", "装饰画面特效（不含CTA箭头、合规和其他功能贴图）"))
     directions = [f"{label}：{prod_plan[key]}" for key, label in fields if prod_plan.get(key)]
     if directions:
         req += "\n本条专属执行要求（只配置包装，不改上方已审口播；从平台实际资源选择可用项）：\n" + "\n".join(directions)
-        req += "\n请配置可见但克制的包装、至少两种适当转场，BGM与动作音效分开；音效不得含人声/台词；字幕样式与底色保持对比。"
+        req += "\n请配置可见但克制的包装，BGM与动作音效分开；音效不得含人声/台词；字幕样式与底色保持对比。没有本任务明确转场指令时保留原转场配置，不因增加包装自动添加转场。"
+    if subtitle_modes_policy:
+        active_ids=[s['id'] for rows in subtitle_modes_policy['categories'].values() for s in rows]
+        req += '\n本次核验仍可用的主字幕V2资源ID仅为：'+','.join(active_ids)+'；排除已删除资源，按产品双路线规则配。'
     if len(req) > 2000:
         raise RuntimeError(f"建脚本需求 {len(req)} 字超过平台2000字，未发送")
     g = api("POST", "/video-script-generations", {"product_id": pid, "requirement": req})
@@ -298,8 +317,27 @@ def build_script(pid, brief, title):
         ps["ai_rewrite"] = True
         pin_visual(ps, sg, CFG["products"][brief["product_key"]])
         pin_decor(ps, sg)
-    # Voice choices remain owned by the product platform prompt.
-    pin_bgm(script, brief["product_key"])
+    # Only the user's explicit Caliber addition overrides generated voice defaults.
+    from caliber_voices import policy as caliber_policy,apply_script as caliber_script
+    voice_rule=caliber_policy(pid)
+    if voice_rule:script=caliber_script(script,voice_rule,brief)
+    pin_bgm(script, brief["product_key"], brief)
+    from subtitle_size import size_for_product, apply_script, script_issues
+    subtitle_size = size_for_product(pid)
+    if subtitle_size is not None:
+        script = apply_script(script, subtitle_size)
+    if subtitle_modes_policy:
+        script = modes_script(script, subtitle_modes_policy)
+    from subtitle_pool import pool_for_product, apply_script as pool_script, script_issues as pool_script_issues
+    subtitle_pool = pool_for_product(pid)
+    if subtitle_pool:
+        script = pool_script(script, subtitle_pool)
+    from font_rotation import enabled as font_policy_enabled, live_candidates as font_candidates, apply_script as font_script, script_issues as font_script_issues
+    font_pool = None
+    if font_policy_enabled(pid):
+        preferred=(script.get('config',{}).get('subtitle_style') or {}).get('font_ids') or []
+        font_pool, _ = font_candidates(api,fetch_file,''.join(seg_text(s) for s in segs),preferred)
+        script = font_script(script,font_pool)
     script["segments"] = with_silent(script["segments"], brief["segments"], pid)
     body = {k: script[k] for k in ("product_id", "video", "config", "segments") if k in script}
     body["title"] = title[:120]
@@ -308,7 +346,38 @@ def build_script(pid, brief, title):
         rewrite += "\n- 以下本稿核心表达须逐字保留：" + "、".join(brief["keep_terms"])
     body["vo_rewrite_prompt"] = rewrite[:2000]
     api("PUT", f"/video-scripts/{sid}", body)
-    allsegs = api("GET", f"/video-scripts/{sid}")["segments"]
+    saved_script = api("GET", f"/video-scripts/{sid}")
+    allsegs = saved_script["segments"]
+    if voice_rule:
+        from caliber_voices import script_issues as caliber_script_issues
+        errors=caliber_script_issues(saved_script,voice_rule,brief)
+        if errors:raise RuntimeError('caliber配音写回不一致，未生成：'+'；'.join(errors))
+    from bgm_policy import rule_for as bgm_rule_for,script_issues as bgm_script_issues
+    bgm_rule=bgm_rule_for(pid)
+    if bgm_rule:
+        errors=bgm_script_issues(saved_script,bgm_rule,brief)
+        if errors:raise RuntimeError('BGM写回不一致，未生成：'+'；'.join(errors))
+    if font_pool:
+        errors=font_script_issues(saved_script,font_pool)
+        if errors:
+            raise RuntimeError('字体候选写回不一致，未生成：'+'；'.join(errors))
+    from flower_titles import enabled as flower_policy_enabled, script_report as flower_script_report
+    if flower_policy_enabled(pid):
+        flowers=flower_script_report(saved_script,brief,api)
+        if flowers['errors']:
+            raise RuntimeError('花字计划未完成，未生成：'+'；'.join(flowers['errors']))
+    if subtitle_modes_policy:
+        errors = modes_script_issues(saved_script, subtitle_modes_policy)
+        if errors:
+            raise RuntimeError('双路线字幕候选写回不一致，未生成：'+'；'.join(errors))
+    if subtitle_pool:
+        errors = pool_script_issues(saved_script, subtitle_pool)
+        if errors:
+            raise RuntimeError('字幕候选写回不一致，未生成：'+'；'.join(errors))
+    if subtitle_size is not None:
+        issues = script_issues(saved_script, subtitle_size)
+        if issues:
+            raise RuntimeError('主字幕字号写回不一致，未生成：' + '；'.join(issues))
     got = [x for x in allsegs if x["type"] != "original"]
     wrong = [i + 1 for i, (x, sg) in enumerate(zip(got, segs)) if (x.get("content") or "") != seg_text(sg)]
     off = [i + 1 for i, x in enumerate(got) if not x.get("ai_rewrite")]
@@ -352,10 +421,13 @@ def with_silent(platform_segs, brief_segs, pid):
     return out
 
 
-def pin_bgm(script, product_key=None):
-    """User 11-19 清扬：BGM 要有节奏感、有激情。config `bgm_categories` 替换平台按提示词随机挑的分类。
-    User 11-19 力士：BGM 太小（平台默认 0.08）；config `bgm_volume` 给了就改音量。"""
-    cats, vol = CFG.get("bgm_categories"), mix_volumes(product_key)[0]
+def pin_bgm(script, product_key=None, brief=None):
+    """2026-11-30 SKU category policy overrides old brand-wide pools; preserve mix levels."""
+    from bgm_policy import rule_for,pin
+    product=(CFG.get('products') or {}).get(product_key) or {}
+    rule=rule_for(product.get('clipo_product_id') or script.get('product_id'))
+    if rule:pin(script,rule,api,brief)
+    cats, vol = (None if rule else CFG.get("bgm_categories")), mix_volumes(product_key)[0]
     if not cats and vol is None:
         return
     bgm = script.setdefault("config", {}).setdefault("bgm", {"mode": "category", "volume": 0.08})
@@ -441,7 +513,7 @@ def bad_footage(product_key, draft):
 
 
 def pinned_clips(brief, draft):
-    """记录指定段及默认开头的来源，供显式返工查询，不用于交付去重。
+    """记录指定段及默认开头的来源，供显式返工查询；整片差异化由production_diversity按真实源与视觉组核验。
     草稿 clip id 为「平台分段 id-镜头」；平台分段按 brief 顺序从 1 编号。"""
     pinned = [str(k + 1) for k, sg in enumerate(brief["segments"]) if sg.get("silent") or sg.get("footage_pool") or sg.get("visual_query")]
     if not pinned:
@@ -513,7 +585,7 @@ def banned_for(product):
     """Words a rewrite must never add (user 11-17: the platform's banned list sat only in the script-creation
     prompt, so the per-video rewrite added 「性价比」「一天」 back). Brand list + product list + other SKUs' claims."""
     bw = CFG.get("banned_words") or {}
-    words = list(bw.get("error", [])) + list(product.get("banned_words", [])) + list(product.get("foreign_claims", []))
+    words = list(bw.get("error", [])) + list(product.get("banned_words", [])) + list(product.get("foreign_claims", [])) + list(product.get("cta_forbidden_phrases", []))
     return [w for w in dict.fromkeys(words) if w]
 
 
@@ -722,6 +794,10 @@ def cmd_submit(cfg, run, args):
             n = 1  # one demo per script first (user 11-17)
         if bulk_after_demo:
             n = max(0, gen_quantity(cfg, b, args) - job.get("landed", 0))
+        from production_diversity import plan_issues as diversity_plan_issues
+        problems=diversity_plan_issues(b,pid)
+        if problems:
+            print('⏸ '+b['brief_id']+'；'.join(problems));skipped+=1;continue
         total += 0 if args.scripts_only else n
         plan[b["brief_id"]] = 0 if args.scripts_only else n
         if args.dry_run:
@@ -912,6 +988,10 @@ def cmd_topup(cfg, run, args):
         if short <= 0:
             print(f"✅ {bid} 可交付 {ok}/{b['quantity']}，够了")
             continue
+        from production_diversity import plan_issues as diversity_plan_issues
+        problems=diversity_plan_issues(b,cfg['products'][b['product_key']].get('clipo_product_id'))
+        if problems:
+            print('⏸ '+bid+'；'.join(problems));continue
         rate = max(ok / len(vids), 0.2) if vids else 0.5
         # 用户 11-19：缺几条就补几条，不按通过率放大；要多补时显式传 --margin
         want = min(args.max_per_brief, short if args.margin is None else max(short, math.ceil(short / rate * args.margin)))
@@ -950,8 +1030,11 @@ def settled(v):
     return bool(v.get("render_job")) or v.get("stage") in ("aigc_pending", "failed")
 
 
-def fit_single_line_subtitles(draft):
-    """字幕只缩字号、不拆字、不改cue或文字；给描边/字体差异留足宽度。"""
+def fit_single_line_subtitles(draft, fixed_size=None):
+    """Legacy fitting remains available; a user-fixed size must never shrink."""
+    if fixed_size is not None:
+        from subtitle_size import apply_draft
+        return apply_draft(draft, fixed_size)
     d=copy.deepcopy(draft);width=d['composition']['width'];cap=(CFG or {}).get('subtitle_font_max',36)
     for clip in d.get('clips',[]):
         props=clip.get('props') or {}
@@ -986,8 +1069,81 @@ def prepare_draft(st, b, v, key, cut):
         from footage_qc import with_watermark
         spans = ai_spans(b["product_key"], d) if wm.get("ai_only") else None
         d = with_watermark(d, spans)
+    from subtitle_size import size_for_product, apply_draft, draft_issues as subtitle_issues
+    product = CFG.get("products", {}).get(b["product_key"], {})
+    import caption_segmentation as segmentation
+    caption_terms=segmentation.terms_for(product.get('clipo_product_id'),product,b,CFG)
+    caption_enabled=segmentation.enabled(product.get('clipo_product_id'))
+    if caption_enabled:d=segmentation.coalesce(d,caption_terms)
+    font=None
+    from bgm_policy import rule_for as bgm_rule_for,inspect as inspect_bgm
+    bgm_rule=bgm_rule_for(product.get('clipo_product_id'))
+    if bgm_rule:
+        report=inspect_bgm(d,bgm_rule,api,b)
+        if report['errors']:raise RuntimeError('；'.join(report['errors']))
+        v['bgm_category_report']=report
+    fixed_size = size_for_product(product.get('clipo_product_id'))
     if CFG.get("subtitle_single_line"):
-        d=fit_single_line_subtitles(d)
+        d=fit_single_line_subtitles(d, fixed_size=fixed_size)
+    if fixed_size is not None:
+        d = apply_draft(d, fixed_size)
+        issues = subtitle_issues(d, fixed_size)
+        if issues:
+            raise RuntimeError('；'.join(issues))
+    from subtitle_pool import pool_for_product, apply_draft as pool_draft, draft_issues as pool_issues
+    subtitle_pool = pool_for_product(product.get('clipo_product_id'))
+    if subtitle_pool:
+        d, v['subtitle_pool_assignment'] = pool_draft(d, subtitle_pool, key)
+        issues = pool_issues(d, subtitle_pool, key)
+        if issues:
+            raise RuntimeError('；'.join(issues))
+    from subtitle_modes import live_policy_for_product, apply_draft as modes_draft
+    modes_policy = live_policy_for_product(product.get('clipo_product_id'), api)
+    if modes_policy:
+        d, v['subtitle_modes_assignment'] = modes_draft(d, modes_policy, b, key)
+    from subtitle_highlight import policy_for_product, apply_draft as highlight_draft, draft_issues as highlight_issues
+    highlight_policy = policy_for_product(product.get('clipo_product_id'))
+    if highlight_policy:
+        d = highlight_draft(d, highlight_policy)
+        issues = highlight_issues(d, highlight_policy)
+        if issues:
+            raise RuntimeError('；'.join(issues))
+    from font_rotation import enabled as font_policy_enabled, live_candidates as font_candidates, choose as choose_font, apply_draft as font_draft, draft_issues as font_issues, assignment as font_assignment
+    if font_policy_enabled(product.get('clipo_product_id')):
+        parent=api('GET','/video-scripts/'+cut['script_id'],tries=1) if cut.get('script_id') else {}
+        preferred=((parent.get('config') or {}).get('subtitle_style') or {}).get('font_ids') or []
+        from subtitle_size import is_main_caption
+        text=''.join(c.get('props',{}).get('text','') for c in d.get('clips',[]) if is_main_caption(c))
+        fonts, report=font_candidates(api,fetch_file,text,preferred)
+        font=choose_font(fonts,b,key,v.get('font_rotation_assignment'))
+        d=font_draft(d,font);v['font_rotation_assignment']=font_assignment(font,report)
+        issues=font_issues(d,font)
+        if issues:raise RuntimeError('；'.join(issues))
+    if caption_enabled:
+        report=segmentation.measure_lines(d,font)
+        report['errors']+=segmentation.draft_issues(d,caption_terms)
+        if report['errors']:raise RuntimeError('；'.join(report['errors']))
+        report.update(actual_signature=segmentation.signature(d),protected_terms=caption_terms)
+        v['caption_segmentation_report']=report
+    from flower_titles import enabled as flower_policy_enabled,script_report as flower_script_report,draft_report as flower_draft_report
+    if flower_policy_enabled(product.get('clipo_product_id')):
+        parent=api('GET','/video-scripts/'+cut['script_id'],tries=1) if cut.get('script_id') else {}
+        flower_context=dict(b)
+        if v.get('flower_template_instances'):flower_context['flower_template_instances']=v['flower_template_instances']
+        info=flower_script_report(parent,flower_context,api)
+        report=flower_draft_report(d,info,flower_context)
+        if report['errors']:raise RuntimeError('；'.join(report['errors']))
+        v['flower_title_report']=report
+    from sound_events import enabled as sound_policy_enabled,prepare as prepare_sound_events
+    if sound_policy_enabled(product.get('clipo_product_id')):
+        d=prepare_sound_events(d,b,v,key,api)
+    from production_diversity import enabled as diversity_enabled,prepare as prepare_diversity
+    if diversity_enabled(product.get('clipo_product_id')):prepare_diversity(d,b,v,key,st)
+    from cyber_scope import is_cyber, draft_issues
+    if is_cyber(product):
+        errors = draft_issues(b, product, d, footage_index(b["product_key"]))
+        if errors:
+            raise RuntimeError("；".join(errors))
     return d, spans
 
 
@@ -998,6 +1154,28 @@ def check_readback(want, got, spans):
         (c for c in dr["clips"] if c.get("trackId") == "main"), key=lambda c: c["from"])]
     if src(want) != src(got):
         raise RuntimeError("草稿写回后主画面读回不对，不渲染")
+    from subtitle_size import is_main_caption
+    sizes = lambda dr: {c['id']: c.get('props', {}).get('font_size') for c in dr.get('clips', []) if is_main_caption(c)}
+    if sizes(want) != sizes(got):
+        raise RuntimeError('草稿写回后主字幕字号读回不对，不渲染')
+    from caption_segmentation import signature as caption_signature
+    if caption_signature(want)!=caption_signature(got):
+        raise RuntimeError('草稿写回后主字幕文字/分屏时段不一致，不渲染')
+    from font_rotation import signature as font_signature
+    if font_signature(want)!=font_signature(got):
+        raise RuntimeError('草稿写回后主字幕字体/字体文件不一致，不渲染')
+    from flower_titles import effect_signature
+    if effect_signature(want)!=effect_signature(got):
+        raise RuntimeError('草稿写回后花字文字/源码/位置大小参数不一致，不渲染')
+    from bgm_policy import signature as bgm_signature
+    if bgm_signature(want)!=bgm_signature(got):
+        raise RuntimeError('草稿写回后BGM来源/时段/音量不一致，不渲染')
+    from sound_events import signature as sound_signature
+    if sound_signature(want)!=sound_signature(got):
+        raise RuntimeError('草稿写回后音效来源/时段/音量参数不一致，不渲染')
+    from subtitle_highlight import readback_signature
+    if readback_signature(want) != readback_signature(got):
+        raise RuntimeError('草稿写回后字幕底样式/重点文字/高亮参数不一致，不渲染')
     if spans is not False:
         wm = sorted([c for c in got["clips"] if c.get("trackId") == "watermark"], key=lambda c: c["from"])
         exp = spans if spans is not None else [(0, got["composition"]["durationInFrames"])]
@@ -1068,7 +1246,7 @@ def pull_generation(st, cfg, b, job, gen):
                         v.update(stage='failed',error='失效媒体拦截：'+'；'.join(v['asset_issues']))
                         continue
                 from qc import cut_checks  # 用户 11-20：交付闸门，渲染前按草稿查角标、BGM、禁用画面、画面标签、音色
-                v["qc_issues"] = cut_checks(b, cut["draft"], rr.get("tts_speaker_id"))
+                v["qc_issues"] = cut_checks(b, cut["draft"], v.get("voice") or rr.get("tts_speaker_id"))
                 from quality_contract import cut_facts
                 v['quality_facts']=cut_facts(cut['draft'])
                 if v["qc_issues"] or v["bad_footage"] or v["copy_issues"] or v.get("voice_cmd"):
@@ -1807,7 +1985,7 @@ def hook_assignments(pool, videos):
 
 
 def cmd_spread_hooks(cfg, run, args):
-    """仅在用户明确要求换开头时调用；默认生产不调用此命令。
+    """开头单项修订工具；整组差异化不能仅用本命令代替正文/结尾与包装核验。
     按首段素材池分配来源，只改首镜来源，备份后写入、回读、重渲染并重新送审。
     其他轨道、文案与声音保持原值。"""
     st = State(run)
@@ -2332,8 +2510,8 @@ def main():
     BASE = cfg["clipo"]["base_url"].rstrip("/") + "/api/v1"
     CFG = cfg
     if args.cmd in ('submit','topup') and not args.dry_run:
-        from sync_skill import assert_current
-        assert_current(Path(__file__).resolve().parent.parent)
+        from sync_skill import assert_local
+        assert_local(Path(__file__).resolve().parent.parent)
     {"preflight": cmd_preflight, "submit": cmd_submit, "poll": cmd_poll, "topup": cmd_topup, "rereview": cmd_rereview, "report": cmd_report, "share": cmd_share,
      "download": cmd_download, "pool": cmd_pool, "bind-aigc": cmd_bind_aigc, "status": cmd_status, "rename-shares": cmd_rename_shares, "split-group": cmd_split_group, "refresh-group": cmd_refresh_group, "rerender": cmd_rerender, "sync-visuals": cmd_sync_visuals, "spread-hooks": cmd_spread_hooks, "restyle": cmd_restyle, "add-footage": cmd_add_footage, "inspect-scripts": cmd_inspect_scripts}[args.cmd](cfg, args.run, args)
 

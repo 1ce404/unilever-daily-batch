@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 [INPUT]: 依赖 clipo_batch 的配置、素材索引与 AI 镜头时段；读取剪辑草稿、已核动作高光窗口与审核状态。
-[OUTPUT]: 提供单片与整组质量检查；开头切片可复用，不按素材重复拦截。
+[OUTPUT]: 提供单片与整组质量检查；默认检查单片及整批素材/包装差异；明确本次同开头按任务例外处理。
 [POS]: scripts 的交付闸门。poll 检查草稿，share 检查已配置的整组质量要求。
        独立命令汇总成片验收凭据；不改草稿、不调写接口。
        音色由产品的平台提示词决定；闸门检查音量，不限制音色或配音性别。
@@ -40,6 +40,9 @@ def cut_checks(brief, draft, voice=None):
     cfg, pk = cb.CFG, brief["product_key"]
     prod = cfg["products"][pk]
     out = []
+    from caliber_voices import policy as caliber_policy,actual_issues as caliber_voice_issues
+    voice_rule=caliber_policy(prod.get('clipo_product_id'))
+    if voice_rule:out+=caliber_voice_issues(voice,voice_rule,brief)
     clips = draft.get("clips", [])
     main = sorted((c for c in clips if c.get("trackId") == "main"), key=lambda c: c["from"])
     for c in main:
@@ -99,19 +102,21 @@ def cut_checks(brief, draft, voice=None):
         if tags and x and not tags & set(x.get("tags") or []):
             out.append(f"第{seg}段画面「{(x.get('name') or '')[:16]}」不在计划标签 {sorted(tags)} 里")
     from quality_contract import cut_issues
+    from subtitle_modes import mode_for_brief, live_policy_for_product
+    current_subtitle_policy=live_policy_for_product(prod.get('clipo_product_id'),cb.api)
     preservation=brief.get('approved_voice_preservation') or {}
     approved_multitrack=isinstance(preservation,dict) and preservation.get('note') and preservation.get('composition_id')==draft.get('composition',{}).get('id')
     if not approved_multitrack:
-        out += cut_issues(draft,cfg)
+        out += cut_issues(draft,cfg,product_id=prod.get('clipo_product_id'),subtitle_mode=mode_for_brief(brief),subtitle_policy=current_subtitle_policy)
     else:
         # Preserve an explicitly approved multi-part demo audio without waiving captions/footage.
         copy_cfg=dict(cfg)
-        out += [x for x in cut_issues(draft,copy_cfg) if not x.startswith('口播未采用')]
+        out += [x for x in cut_issues(draft,copy_cfg,product_id=prod.get('clipo_product_id'),subtitle_mode=mode_for_brief(brief),subtitle_policy=current_subtitle_policy) if not x.startswith('口播未采用')]
     return list(dict.fromkeys(out))
 
 
 def brief_checks(brief, videos):
-    """复核已配置的整组质量要求；开头切片重复不构成问题。"""
+    """复核已配置的整组质量要求；包含实际开头/正文/结尾及包装频次与具体任务例外。"""
     from quality_contract import batch_issues
     return batch_issues(brief, videos, cb.CFG)
 
@@ -142,6 +147,43 @@ def main():
             v["qc_issues"] = cut_checks(b, cut["draft"], v.get("voice") or (cut.get("random_result") or {}).get("tts_speaker_id"))
             from quality_contract import cut_facts
             v['quality_facts']=cut_facts(cut['draft'])
+            if v.get('caption_segmentation_report'):
+                from caption_segmentation import signature as caption_signature
+                expected=json.loads(json.dumps(v['caption_segmentation_report']['actual_signature']))
+                if json.loads(json.dumps(caption_signature(cut['draft'])))!=expected:
+                    v['qc_issues'].append('实际主字幕文字/分屏时段与已核定记录不一致')
+            if v.get('production_diversity_report'):
+                from production_diversity import actual_report as diversity_report
+                try:
+                    current=diversity_report(cut['draft'],b,k)
+                    expected=v['production_diversity_report']
+                    if current['actual_source_signature']!=expected['actual_source_signature'] or current['facts']!=expected['facts']:
+                        v['qc_issues'].append('实际整片用料/包装与已核差异化记录不符')
+                    v['qc_issues']+=current['errors']
+                except RuntimeError as error:v['qc_issues'].append(str(error))
+            if v.get('bgm_category_report'):
+                from bgm_policy import signature as bgm_signature,rule_for as bgm_rule_for,inspect as inspect_bgm
+                product_id=cfg['products'][b['product_key']]['clipo_product_id']
+                if bgm_signature(cut['draft'])!=v['bgm_category_report']['actual_signature']:
+                    v['qc_issues'].append('实际BGM与已核定分类/来源/时段/音量记录不符')
+                if bgm_rule_for(product_id):v['qc_issues']+=inspect_bgm(cut['draft'],bgm_rule_for(product_id),cb.api,b)['errors']
+            if v.get('sound_event_report'):
+                from sound_events import signature as sound_signature
+                if sound_signature(cut['draft'])!=v['sound_event_report']['actual_signature']:
+                    v['qc_issues'].append('实际音效来源/时段/音量与已核实事件计划不一致')
+            if v.get('flower_title_report'):
+                from flower_titles import effect_signature
+                if effect_signature(cut['draft'])!=v['flower_title_report']['actual_signature']:
+                    v['qc_issues'].append('实际花字参数与已核定的模板/位置大小记录不一致')
+            from font_rotation import enabled as font_enabled, inspect as inspect_fonts
+            font_product=((cfg.get('products') or {}).get(b.get('product_key')) or {}).get('clipo_product_id')
+            if font_enabled(font_product):
+                v['quality_facts']['font_rotation']=inspect_fonts(cut['draft'])
+            from subtitle_modes import live_policy_for_product, inspect as inspect_subtitle_modes
+            modes_product=((cfg.get('products') or {}).get(b.get('product_key')) or {}).get('clipo_product_id')
+            modes_policy=live_policy_for_product(modes_product,cb.api)
+            if modes_policy:
+                v['quality_facts']['subtitle_modes']=inspect_subtitle_modes(cut['draft'],modes_policy)
             combined=final_delivery_issues(v,cfg)
             bad += bool(combined)
             rows.append((k,combined))

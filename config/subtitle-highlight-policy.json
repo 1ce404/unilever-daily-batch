@@ -1,0 +1,127 @@
+{
+  "product_ids": [
+    "6ad5a00843d91170f3d22588",
+    "6afae3446f30d38e72d8d47b",
+    "6adb4eaf5772ef9c43bab367",
+    "6affb6e6fcfeaaf9db29b59f",
+    "6acc50288fa0b9ed24e0a950",
+    "6ac87e784d9e201e06ec8844",
+    "6accbb248fa0b9ed24e0acd5",
+    "6afd14228391484d2dd7f63a",
+    "6afaa2711e11d1a9bd53333d",
+    "6afacdad444be1e093bbb55c",
+    "6afacdb0444be1e093bbb560",
+    "6afacdaf444be1e093bbb55e",
+    "6afacdae444be1e093bbb55d",
+    "6afacdb0444be1e093bbb55f",
+    "6afacdaa444be1e093bbb559",
+    "6afacdac444be1e093bbb55b",
+    "6afacdab444be1e093bbb55a",
+    "6afacd9f444be1e093bbb54c",
+    "6afacda0444be1e093bbb54d",
+    "6afacda9444be1e093bbb557",
+    "6afacda9444be1e093bbb558",
+    "6afacda8444be1e093bbb556",
+    "6afacda7444be1e093bbb555",
+    "6afacda1444be1e093bbb54e",
+    "6afacda2444be1e093bbb550",
+    "6afacda3444be1e093bbb551",
+    "6afacda4444be1e093bbb552",
+    "6afacda6444be1e093bbb554",
+    "6afacda5444be1e093bbb553",
+    "6afacda1444be1e093bbb54f",
+    "6afacd9d444be1e093bbb549",
+    "6afacd9e444be1e093bbb54b",
+    "6afacd9d444be1e093bbb54a",
+    "6afacd9a444be1e093bbb546",
+    "6afacd9b444be1e093bbb547",
+    "6ad7121054c50df07d941a5b",
+    "6afacdb4444be1e093bbb565",
+    "6afacdb4444be1e093bbb564",
+    "6afacd99444be1e093bbb545",
+    "6afacd98444be1e093bbb544",
+    "6afacd97444be1e093bbb543",
+    "6afacd9c444be1e093bbb548",
+    "6afacdb5444be1e093bbb566",
+    "6afbe5286f30d38e72d9072e",
+    "6afacdb1444be1e093bbb561",
+    "6afacdb3444be1e093bbb563",
+    "6afacdb2444be1e093bbb562",
+    "6afacd8b444be1e093bbb540",
+    "6afacd96444be1e093bbb542",
+    "6afacd95444be1e093bbb541",
+    "6ab492285f27e4ecf18cdcd6"
+  ],
+  "highlight_color": "#ffde00",
+  "allowed_bases": [
+    {
+      "id": "6b07ee20aa460020bed0f4f9",
+      "name": "黑字_白描边",
+      "style": {
+        "fontWeight": 400,
+        "fill": "#000000",
+        "layers": [
+          {
+            "color": "#ffffff",
+            "grow": 0.0556
+          }
+        ]
+      },
+      "highlightStyle": null
+    },
+    {
+      "id": "6b07ee20aa460020bed0f4f7",
+      "name": "白字_灰底",
+      "style": {
+        "fontWeight": 400,
+        "fill": "#ffffff",
+        "tile": {
+          "color": "#bebec3",
+          "mode": "block",
+          "paddingX": 0.6,
+          "paddingY": 0.3,
+          "radius": 0.28
+        }
+      },
+      "highlightStyle": null
+    },
+    {
+      "id": "6b07ee20aa460020bed0f4f6",
+      "name": "白字_黑描边",
+      "style": {
+        "fontWeight": 400,
+        "fill": "#ffffff",
+        "layers": [
+          {
+            "color": "#4a4a4a",
+            "grow": 0.0556
+          }
+        ]
+      },
+      "highlightStyle": null
+    },
+    {
+      "id": "6b07ee1faa460020bed0f4f3",
+      "name": "白字_黑阴影",
+      "style": {
+        "fontWeight": 400,
+        "fill": "#ffffff",
+        "layers": [
+          {
+            "color": "#000000",
+            "offset": [
+              0.0833,
+              0.0556
+            ],
+            "blur": 0.1389
+          }
+        ]
+      },
+      "highlightStyle": null
+    }
+  ],
+  "match_mode": "Exact base style; not fill-color heuristic",
+  "scope": "Future native main-caption preparation only; do not rerun delivered videos",
+  "authorization": "那你就写进去吧",
+  "resources_created": 0
+}

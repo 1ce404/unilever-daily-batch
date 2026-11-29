@@ -1,0 +1,86 @@
+{
+  "extends": "selenium",
+  "full_name": "清扬油脂调控洗发露",
+  "short_name": "绿蓬蓬",
+  "catalog_name": "绿蓬蓬",
+  "product_scope": "green",
+  "sales_form": "single_product",
+  "name_aliases": [
+    "清扬油脂调控洗发露",
+    "清扬绿蓬蓬",
+    "绿蓬蓬"
+  ],
+  "collection_labels": [
+    "绿蓬蓬",
+    "油脂调控",
+    "超蓬瓶"
+  ],
+  "default_selling_point": "控油",
+  "selling_points": {
+    "控油": {
+      "say": "按排期的控油方向介绍绿蓬蓬，不扩展未经核实的成分或数据。",
+      "must_mention": [
+        "控油"
+      ]
+    },
+    "海洋香（水生调）": {
+      "say": "海洋香、水生调（1123-1127排期绿蓬蓬香味种草方向）。",
+      "must_mention": [
+        "海洋香",
+        "水生调"
+      ]
+    }
+  },
+  "intro_footage": [
+    "绿蓬蓬-外观"
+  ],
+  "ingredient_terms": [],
+  "ingredient_footage": [
+    "绿蓬蓬-质地"
+  ],
+  "foreign_claims": [
+    "SCA",
+    "双重酰胺",
+    "神经酰胺",
+    "烟酰胺",
+    "OCT",
+    "10层深净澈",
+    "十层深净澈",
+    "超微分子",
+    "香氛生花",
+    "呼吸瓶",
+    "二硫化硒",
+    "超硒瓶",
+    "蓝C瓶"
+  ],
+  "keep_terms": [
+    "绿蓬蓬",
+    "清扬油脂调控洗发露",
+    "海洋香",
+    "水生调"
+  ],
+  "naming_code": "cyber绿蓬蓬",
+  "rules": [
+    "本配置只讲绿蓬蓬；不能带入二硫化硒名称、成分卖点或质地。单品指讲解对象，不自动推断当前销售数量。",
+    "控油及海洋香方向来自本批排期；完整成分、科技名及量化功效尚未补齐，不编写。"
+  ],
+  "open_questions": [
+    "绿蓬蓬完整成分、科技与详细卖点待本款客户资料补齐。"
+  ],
+  "cta_required": [
+    "直播间"
+  ],
+  "cta_target": "live_room",
+  "cta_sticker_category": "戳直播间头像-箭头",
+  "cta_forbidden_phrases": [
+    "戳小黄车",
+    "点击小黄车",
+    "戳商品卡",
+    "点击商品卡",
+    "戳链接",
+    "戳下方链接",
+    "点下方链接",
+    "点击链接",
+    "点击下方链接"
+  ]
+}

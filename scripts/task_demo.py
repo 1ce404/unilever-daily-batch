@@ -42,34 +42,26 @@ def fit_source_count(ordered,used,length,minimum,cfg,fps):
   else:return count
  raise RuntimeError('Reviewed unique original-speed windows cannot cover segment')
 
-def timing(tts,rows,fps):
- whole=''.join(norm(s['text']) for s in rows);tokens=[];pos=0
+def timing(tts,rows,fps,protected_terms=None):
+ from caption_segmentation import native_cues,terms_for
+ tokens=[];pos=0
  for t in tts.get('timeline',{}).get('items',[]):
-  txt=norm(t['text'])
-  if txt:tokens.append({**t,'a':pos,'b':pos+len(txt)});pos+=len(txt)
- if ''.join(norm(t['text']) for t in tokens).casefold()!=whole.casefold():raise RuntimeError('Native word timing text incomplete; no guessed word times')
- atomic=[]
- for name in ['力士精油香氛洗发水','力士护发精油喷雾','4D玻尿酸','鲜花精油']:
-  atomic += [(m.start(),m.end()) for m in re.finditer(re.escape(name),whole)]
- bounds=[];cues=[];pos=0
+  word=norm(t['text'])
+  if word:tokens.append(dict(t,a=pos,b=pos+len(word)));pos+=len(word)
+ bounds=[];starts=[];preferred=[];pos=0
  for row in rows:
-  stop=pos+len(norm(row['text']));hits=[t for t in tokens if t['b']>pos and t['a']<stop];bounds.append(math.floor(hits[0]['start_ms']*fps/1000));cursor=pos
-  preferred=[];hintpos=pos
-  for part in row.get('caption_chunks',[]):hintpos+=len(norm(part));preferred.append(hintpos)
-  if preferred and hintpos!=stop:raise RuntimeError('Caption plan differs from approved copy')
-  while cursor<stop:
-   ends=[t['b'] for t in hits if cursor<t['b']<=min(stop,cursor+12) and not any(a<t['b']<b for a,b in atomic)]
-   if not ends:raise RuntimeError('Cannot split a native token within single-line width')
-   semantic=[z for z in preferred if z in ends]
-   end=min(semantic) if semantic else max(ends)
-   if stop-end==1 and len(ends)>1:end=ends[-2]
-   ts=[t for t in tokens if t['b']>cursor and t['a']<end]
-   if ts[0]['a']<cursor or ts[-1]['b']>end:raise RuntimeError('Cue bisects native word')
-   cues.append({'text':whole[cursor:end],'start':math.floor(ts[0]['start_ms']*fps/1000),'end':math.floor(ts[-1]['end_ms']*fps/1000),'segment':row['id']});cursor=end
-  pos=stop
+  stop=pos+len(norm(row['text']));hits=[t for t in tokens if t['b']>pos and t['a']<stop]
+  if not hits:raise RuntimeError('Native word timing text incomplete; no guessed word times')
+  bounds.append(math.floor(hits[0]['start_ms']*fps/1000));starts.append((pos,row['id']))
+  hint=pos
+  for part in row.get('caption_chunks',[]):hint+=len(norm(part));preferred.append(hint)
+  if row.get('caption_chunks') and hint!=stop:raise RuntimeError('Caption plan differs from approved copy')
+  preferred.append(stop);pos=stop
+ cues=[]
+ for c in native_cues(tts,[r['text'] for r in rows],fps,terms=protected_terms or terms_for(),preferred=preferred):
+  segment=next(sid for start,sid in reversed(starts) if start<=c['char_start'])
+  cues.append(dict(text=c['text'],start=c['from'],end=c['from']+c['durationInFrames'],segment=segment))
  total=math.ceil(tts['audio']['duration_ms']*fps/1000);bounds[0]=0;bounds.append(total)
- for x,y in zip(cues,cues[1:]):x['end']=min(x['end'],y['start'])
- if any(x['end']<=x['start'] for x in cues):raise RuntimeError('Invalid native cue interval')
  return total,bounds,cues
 
 def continuous_demo_hook(main,sources,rule,fps,key):
@@ -93,7 +85,9 @@ def continuous_demo_hook(main,sources,rule,fps,key):
  return result,records
 
 def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=None):
- d=copy.deepcopy(cut['draft']);fps=d['composition']['fps'];total,bounds,cues=timing(tts,b['segments'],fps);original=sorted([x for x in d['clips'] if x['trackId']=='main'],key=lambda x:x['from']);oldbounds=[];groups={}
+ from caption_segmentation import terms_for
+ product=(cfg.get('products') or {}).get(b.get('product_key'),{})
+ d=copy.deepcopy(cut['draft']);fps=d['composition']['fps'];total,bounds,cues=timing(tts,b['segments'],fps,terms_for(product.get('clipo_product_id'),product,b,cfg));original=sorted([x for x in d['clips'] if x['trackId']=='main'],key=lambda x:x['from']);oldbounds=[];groups={}
  for s in b['segments']:
   group=[x for x in original if x['id'].split('-')[0]==s['id']]
   if not group:raise RuntimeError('No native main shots for segment '+s['id'])
@@ -196,8 +190,11 @@ def main():
   if issues:raise RuntimeError('Snow overlay gate '+str(issues))
   print(key,'prepared gentle native snow, frames0..149, background y0..470; source/voice/captions/packaging unchanged');return
  if a.cmd=='voice':
-  voice=script['config']['tts']['voices'][a.voice_index if a.voice_index is not None else (3 if a.brief.endswith('02') else 6)];spoken=''.join(s['text'] for s in b['segments']);body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':1.4},'force':False};receipt=out/'voice-budget.json'
-  if a.dry_run:save(receipt,{'body':body,'at':time.time(),'count':1});print('DRY-RUN',key,'1 continuous native TTS',voice['voice_type'],'speed1.4');return
+  from caliber_voices import native_choice
+  choice=native_choice(script,cfg['products'][b['product_key']]['clipo_product_id'],key,b,a.voice_index)
+  voice,speed=choice if choice else (script['config']['tts']['voices'][a.voice_index if a.voice_index is not None else (3 if a.brief.endswith('02') else 6)],1.4)
+  spoken=''.join(s['text'] for s in b['segments']);body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=out/'voice-budget.json'
+  if a.dry_run:save(receipt,{'body':body,'at':time.time(),'count':1});print('DRY-RUN',key,'1 continuous native TTS',voice['voice_type'],'speed',speed);return
   if (out/'tts.json').exists():
    if load(out/'voice-intent.json')!=body:raise RuntimeError('Voice changed; use a new explicit revision')
    print(key,'reuse continuous TTS');return
@@ -278,6 +275,15 @@ def main():
   if contract(cfg).get('require_title_entry_sound'):
    from title_audio import from_inventory
    draft=from_inventory(draft,r,key)
+  from caption_segmentation import enabled as caption_enabled,preflight_existing,terms_for
+  product=cfg['products'][b['product_key']]
+  from bgm_policy import preflight as bgm_preflight
+  report=bgm_preflight(draft,product.get('clipo_product_id'),cb.api,b)
+  if report:save(out/'bgm-preflight.json',report)
+  if caption_enabled(product.get('clipo_product_id')):
+   save(out/'caption-preflight.json',preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,b,cfg),cb.fetch_file))
+  from production_diversity import enabled as diversity_enabled,prepare as prepare_diversity
+  if diversity_enabled(product.get('clipo_product_id')):save(out/'diversity-preflight.json',prepare_diversity(draft,b,v,key,st))
   save(out/'draft.json',draft);save(out/'timing-and-sources.json',evidence)
   from qc import cut_checks
   issues=cut_checks(b,draft,load(out/'voice-intent.json')['voice']['voice_type']);save(out/'preflight.json',{'issues':issues,'draft_hash':digest(draft)})

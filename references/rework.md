@@ -2,6 +2,18 @@
 
 本文件收成片返工、任务级直接交付及进度沟通规则。主流程见 ../SKILL.md。每条写命令先 `--dry-run` 报数。真正执行前先备份，执行后回读，旧链接不删除。
 
+## CTA箭头复用标准分类
+
+用户2026-11-29要求：CTA箭头只直接复用现有“戳链接-箭头”“戳直播间头像-箭头”“戳小黄车-箭头”三类。按该SKU确认的引导目标选对应分类，不把戳链接和戳直播间混用。
+
+从标准分类已有资源里选样式；位置、方向、大小、时长和避让字幕在具体脚本配置。需要限定款式时在任务内选现有ID，不给公共资源新增日期/品牌/批次临时分类，不用相同文件重复登记贴纸，不每次上传或新建箭头。
+
+`cta_categories.py` 在公共API写入口拦截非标准箭头分类和重复登记箭头；其他装饰贴图分类不受影响。`sticker_category_cleanup.py plan/apply --out <核对目录>`只用于用户明确要求的四类历史清理：先备份、修正产品提示词及脚本引用，再归回标准分类；保留所有贴纸ID与原文件、不渲染成片。
+
+产品的 `cta_target` / `cta_required` / `cta_sticker_category` 必须对应同一入口，`cta_forbidden_phrases`拦住改写串入口。青少年统一戳链接；商品卡仅保留在排期原店铺名称作为识别输入。
+
+用户明确批准SKU引导目标后，`sku_cta_sync.py plan/apply --out <目录>`以该目录的 `platform-before.json`（已核对目标、产品引用和当前提示词备份）生成精确差异、逐产品写入并回读生成/改写/视频审核提示词，同时更新本地CTA字段。只调整CTA，不改音色、BGM、坐标或产品事实，不生成或重渲染视频。提示词更新作用于之后的新建脚本，不自动重建既有脚本或成片。
+
 | 场景 | 命令 |
 |---|---|
 | 已分享分组质量复核（无原state） | `group_quality_rework.py inventory / snapshot / media / resources / pool / graphics`；本次清扬30条按 `group_rework_apply.py plan → apply --stage pilot --dry-run → apply → status / review / media`，实际看图后 `accept`，余量 `--stage rest`；`finish`回读原分组和每条当前输出。助手不能替用户审批新脚本/新AI。 |

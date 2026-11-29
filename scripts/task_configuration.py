@@ -63,6 +63,19 @@ def validate_body(body,b,library):
  why=approval_problem(b)
  if why:raise RuntimeError(why)
  if [s.get('content') for s in body['segments']]!=[s['text'] for s in b['segments']]:raise RuntimeError('Approved copy differs')
+ from bgm_policy import rule_for,script_issues
+ rule=rule_for(body.get('product_id'))
+ if rule:
+  issues=script_issues(body,rule,b)
+  if issues:raise RuntimeError('；'.join(issues))
+ from caliber_voices import policy as caliber_policy,script_issues as caliber_script_issues
+ voice_rule=caliber_policy(body.get('product_id'))
+ if voice_rule:
+  issues=caliber_script_issues(body,voice_rule,b)
+  if issues:raise RuntimeError('；'.join(issues))
+ from production_diversity import plan_issues as diversity_plan_issues
+ problems=diversity_plan_issues(b,body.get('product_id'))
+ if problems:raise RuntimeError('；'.join(problems))
  valid={s['id'] for s in library};pending=[]
  for s in body['segments']:
   v=s.get('visual') or {};ids=v.get('props',{}).get('segment_ids',[])
@@ -74,7 +87,7 @@ def validate_body(body,b,library):
    elif any(t.startswith('AI-') for t in tags):raise RuntimeError('Do not mix AI and real tags')
    elif not any(set(tags)&set(x.get('tags',[])) and not x.get('ai_generated') for x in library):raise RuntimeError('No real sources under native tags')
   else:raise RuntimeError('Native tag selection or explicit reviewed IDs required')
- if len((body['config'].get('tts') or {}).get('voices',[]))<3:raise RuntimeError('At least3 native voices required')
+ if not voice_rule and len((body['config'].get('tts') or {}).get('voices',[]))<3:raise RuntimeError('At least3 native voices required')
  return pending
 
 def permits_demo_revision(item,b,current):
@@ -99,8 +112,8 @@ def inspect(a,cfg):
 
 def apply(a,cfg):
  if not a.dry_run:
-  from sync_skill import assert_current
-  assert_current(Path(__file__).resolve().parent.parent)
+  from sync_skill import assert_local
+  assert_local(Path(__file__).resolve().parent.parent)
  plan=json.loads(Path(a.plan).read_text());root=Path(a.run);out=root/'clipo/task-configuration';out.mkdir(parents=True,exist_ok=True);st=cb.State(root);briefs={b['brief_id']:b for b in cb.load_briefs(root)}
  if not plan.get('authorization'):raise RuntimeError('Missing human configuration authorization')
  results=[]

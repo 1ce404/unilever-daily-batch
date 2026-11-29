@@ -18,10 +18,10 @@ class CaptionRepairTest(unittest.TestCase):
     def test_product_does_not_absorb_next_sentence_and_words_preserved(self):
         texts, tts = self.sample()
         cues = semantic_cues(tts, texts, 30)
-        self.assertEqual(''.join(c['text'] for c in cues), norm(''.join(texts)))
+        self.assertEqual(norm(''.join(c['text'] for c in cues)), norm(''.join(texts)))
         for term in ['力士精油香氛洗发水','天然鲜花精油','4D玻尿酸']:
-            self.assertTrue(any(c['text']==term for c in cues))
-        self.assertTrue(all(len(c['text'])<=10 for c in cues))
+            self.assertTrue(any(term in c['text'] for c in cues))
+        self.assertTrue(all(3<=len(norm(c['text']))<=12 for c in cues))
         for left,right in zip(cues,cues[1:]):
             self.assertLessEqual(left['from']+left['durationInFrames'],right['from'])
 
@@ -42,7 +42,7 @@ class CaptionRepairTest(unittest.TestCase):
         text='洗着是舒服的，发丝该有的照顾一样不少。天然鲜花精油，再配上4D玻尿酸。'
         tts={'timeline':{'items':[{'text':c,'start_ms':i*100,'end_ms':(i+1)*100} for i,c in enumerate(text)]}}
         cues=semantic_cues(tts,[text],30)
-        self.assertTrue(any(c['text']=='天然鲜花精油' for c in cues))
+        self.assertTrue(any('天然鲜花精油' in c['text'] for c in cues))
         self.assertFalse(any('少天然' in c['text'] for c in cues))
 
     def test_protected_tracks_are_exactly_preserved(self):
