@@ -110,6 +110,12 @@ def prepare_row(row,p,b,script,library,cfg,out,groups):
  td.save(work/'caption-preflight.json',width)
  result={'draft':draft,'evidence':evidence,'allocation':allocation,'voice':row['voice'],'sound_effect_plan':events,'sound_event_notes':notes,'tts_path':str(receipt),'caption_chunks':row['caption_chunks'],'quality_claim':'current copy/timing/technical preparation only; no subjective listening or customer approval claimed'};td.save(done,result);print('PREPARED',row['key'],'whole voice, complete sentences, original-speed footage',flush=True);return result
 
+def native_draft(draft):
+ result=copy.deepcopy(draft)
+ for clip in result.get('clips',[]):
+  if clip.get('component')=='SubtitleV2Clip':clip['props'].pop('top',None)
+ return result
+
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--config',required=True);ap.add_argument('--run',required=True);ap.add_argument('--plan',required=True);ap.add_argument('--dry-run',action='store_true');a=ap.parse_args();root=Path(a.run).resolve();p=td.load(a.plan);keys=validate_plan(p,root);cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';st=cb.State(root);b=next(x for x in cb.load_briefs(root) if x['brief_id']==p['brief_id']);out=root/'batch-revoice'/p['revision'];out.mkdir(parents=True,exist_ok=True)
  with (out/'lock').open('a') as lock:
@@ -143,7 +149,7 @@ def main():
    if receipt.exists():
     if st.videos[row['key']].get('render_job')!=td.load(receipt)['job']['job_id']:raise RuntimeError('Prior applied render no longer current')
     continue
-   result=td.load(work/'prepared.json');draft=result['draft'];signature=td.digest(stable_media(draft));current=cb.api('GET','/video-cuts/'+row['cut_id'])
+   result=td.load(work/'prepared.json');draft=native_draft(result['draft']);signature=td.digest(stable_media(draft));current=cb.api('GET','/video-cuts/'+row['cut_id'])
    if (work/'write-intent.json').exists():
     if stable_media(current['draft'])!=stable_media(draft):raise RuntimeError('Uncertain prior PUT; inspect before retry')
    else:

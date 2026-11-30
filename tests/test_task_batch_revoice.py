@@ -5,6 +5,10 @@ import task_batch_revoice as m
 class RevoiceTests(unittest.TestCase):
  def fixture(self):
   return {'run':'/tmp/revoice-test','brief_id':'B','quantity':2,'whole_tts':2,'new_videos':0,'new_ai':0,'revision':'r1','speech_rate':1.25,'authorization':{'by':'用户','instruction':'01这一批重新产'},'items':[{'key':'B-V%02d'%i,'cut_id':str(i),'expected_render_job':'j'+str(i),'expected_output_object_key':'o'+str(i),'texts':['给头发挑份礼物。' if i==1 else '给发丝一份惊喜。'],'caption_chunks':[['给头发挑份礼物'] if i==1 else ['给发丝一份惊喜']],'voice':{'speed_ratio':1.25}} for i in [1,2]]}
+ def test_v2_omits_unsupported_top_only(self):
+  d={'clips':[{'component':'SubtitleV2Clip','props':{'top':78,'text':'完整短句','style':{'position':'bottom'}}},{'component':'SubtitleClip','props':{'top':78}}]}
+  fixed=m.native_draft(d)
+  self.assertNotIn('top',fixed['clips'][0]['props']);self.assertEqual(fixed['clips'][0]['props']['style'],{'position':'bottom'});self.assertEqual(fixed['clips'][1]['props']['top'],78);self.assertEqual(d['clips'][0]['props']['top'],78)
  def test_pause_marks_preserved(self):self.assertEqual(m.punctuated_text(['先敲开冰壳。','原来是洗发水！']),'先敲开冰壳。原来是洗发水！')
  def test_run_on_rejected(self):
   with self.assertRaisesRegex(RuntimeError,'pause mark'):m.punctuated_text(['敲开才知道','原来是洗发水。'])
