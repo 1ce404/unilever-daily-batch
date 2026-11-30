@@ -96,13 +96,20 @@ def semantic_groups(cues,brief):
 
 
 def apply_draft(draft,policy,brief,key):
+    policy=copy.deepcopy(policy)
+    exclusion=brief.get('subtitle_style_exclusions') or {}
+    if exclusion:
+        if not exclusion.get('user_note'):raise RuntimeError('Subtitle exclusions need current user instruction')
+        forbidden=set(exclusion.get('ids') or [])
+        policy['categories']={kind:[row for row in rows if row['id'] not in forbidden] for kind,rows in policy['categories'].items()}
+        if not policy['categories'].get('black'):raise RuntimeError('No permitted basic subtitle styles remain')
     result=copy.deepcopy(draft);cues=captions(result);mode=mode_for_brief(brief);n=ordinal(key)
     if not cues:raise RuntimeError('没有可配置的主字幕')
     if any(c['component']!='SubtitleV2Clip' for c in cues):raise RuntimeError('双路线需原生V2主字幕；不猜测转换旧字幕坐标')
     assignment=dict(mode=mode,video_key=key,groups=[])
     style_offset=sum(map(ord,key.rsplit('-V',1)[0]))
     if mode=='uniform':
-        schedule=category_schedule(max(1,int(brief.get('quantity') or 1)),policy['uniform_weights'])
+        schedule=category_schedule(max(1,int(brief.get('quantity') or 1)),{k:v for k,v in policy['uniform_weights'].items() if policy['categories'].get(k)})
         kind=schedule[n%len(schedule)];row=policy['categories'][kind][(n+style_offset)%len(policy['categories'][kind])]
         targets=[('whole',cues,kind,row)];assignment.update(category=kind,batch_target_counts=category_counts(len(schedule),policy['uniform_weights']))
     else:
@@ -118,7 +125,7 @@ def apply_draft(draft,policy,brief,key):
                 if duration(cs)<total/4:kinds[gid]='color';break
         if len(groups)>=3:
             candidates=[(i,gid,cs) for i,(gid,cs) in enumerate(groups) if kinds[gid]=='black' and duration(cs)<total/3]
-            if candidates:
+            if candidates and policy['categories'].get('blue'):
                 _,gid,_=min(candidates,key=lambda x:abs(x[0]-(len(groups)-1)/2));kinds[gid]='blue'
         while sum(duration(cs) for gid,cs in groups if kinds[gid]=='black')<=total/2:
             changed=next((gid for gid,_ in groups if kinds[gid]!='black'),None)

@@ -206,7 +206,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
 SNOW_CODE='import React from \'react\';\nimport {AbsoluteFill,useCurrentFrame,useVideoConfig} from \'remotion\';\nexport const Composition=()=>{const f=useCurrentFrame(),{fps,width,height}=useVideoConfig();const t=f/fps;\nreturn <AbsoluteFill style={{pointerEvents:\'none\',overflow:\'hidden\'}}><svg width={width} height={height} viewBox="0 0 1080 1920" style={{position:\'absolute\',inset:0}}>{Array.from({length:18},(_,i)=>{const x=(i*173+61)%1080+Math.sin(t*.7+i)*9;const y=((i*83+20)+t*(22+i%4*5))%470;const a=.22+(i%4)*.08;const rad=1.8+i%3;return <g key={i} transform={`translate(${x} ${y}) rotate(${i*23+t*8})`} opacity={a} stroke="white" strokeWidth="1.4" strokeLinecap="round">{i%4===0?<g><path d="M-4 0H4M0-4V4M-3-3L3 3M-3 3L3-3"/></g>:<circle r={rad} fill="white" stroke="none"/>}</g>})}</svg></AbsoluteFill>};'
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('cmd',choices=['voice','gain','prepare','patch','snow','render']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--patch-plan');p.add_argument('--revision',default='');p.add_argument('--voice-index',type=int);p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';r=Path(a.run);st=cb.State(r);b=next(x for x in cb.load_briefs(r) if x['brief_id']==a.brief);key=a.brief+'-V01';out=r/'demo-native'/key
+ p=argparse.ArgumentParser();p.add_argument('cmd',choices=['voice','gain','prepare','patch','snow','render','music']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--patch-plan');p.add_argument('--revision',default='');p.add_argument('--voice-index',type=int);p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';r=Path(a.run);st=cb.State(r);b=next(x for x in cb.load_briefs(r) if x['brief_id']==a.brief);key=a.brief+'-V01';out=r/'demo-native'/key
  if a.revision:
   if not re.fullmatch(r'[a-zA-Z0-9_-]{1,40}',a.revision):raise RuntimeError('Invalid revision name')
   out=out/a.revision
@@ -226,10 +226,26 @@ def main():
   issues=cut_checks(b,draft,v['voice']);save(out/'snow-before.json',cut);save(out/'snow-authorization.json',plan);save(out/'draft.json',draft);save(out/'preflight.json',{'issues':issues,'draft_hash':digest(draft)})
   if issues:raise RuntimeError('Snow overlay gate '+str(issues))
   print(key,'prepared gentle native snow, frames0..149, background y0..470; source/voice/captions/packaging unchanged');return
+ if a.cmd=='music':
+  from bgm_policy import live_pool,rule_for,override
+  if not override(b):raise RuntimeError('Current user music revision required')
+  pool,categories=live_pool(rule_for(cfg['products'][b['product_key']]['clipo_product_id']),cb.api,b)
+  for item in pool:
+   target=out/'music-candidates'/(item['id']+'.mp3');target.parent.mkdir(exist_ok=True)
+   if not target.exists():cb.fetch_file(item['url'],target)
+   item.update(local_file=str(target.resolve()),sha256=hashlib.sha256(target.read_bytes()).hexdigest())
+  save(out/'music-candidates.json',{'categories':categories,'items':pool,'user_note':b['bgm_override']['user_note']})
+  print(key,'music candidates physically fetched',len(pool));return
  if a.cmd=='voice':
   from caliber_voices import native_choice
   choice=native_choice(script,cfg['products'][b['product_key']]['clipo_product_id'],key,b,a.voice_index)
   voice,speed=choice if choice else (script['config']['tts']['voices'][a.voice_index if a.voice_index is not None else (3 if a.brief.endswith('02') else 6)],1.4)
+  exclusions=cfg.get('customer_voice_exclusions') or {}
+  if voice['voice_type'] in exclusions.get('voice_types',[]):raise RuntimeError('User banned this narrator')
+  requested=(cfg.get('demo_voice_speeds') or {}).get(key)
+  if requested:
+   if not requested.get('user_note') or not .8<=requested['speed_ratio']<=1.8:raise RuntimeError('Invalid user-requested voice speed')
+   speed=requested['speed_ratio']
   spoken=''.join(s['text'] for s in spoken_segments(cfg,b,key));body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=out/'voice-budget.json'
   if a.dry_run:save(receipt,{'body':body,'at':time.time(),'count':1});print('DRY-RUN',key,'1 continuous native TTS',voice['voice_type'],'speed',speed);return
   if (out/'tts.json').exists():
@@ -319,7 +335,13 @@ def main():
   if modes:
    draft,assignment=apply_draft(draft,modes,b,key)
    save(out/'subtitle-modes-preflight.json',assignment)
-  from bgm_policy import preflight as bgm_preflight
+  from bgm_policy import preflight as bgm_preflight,override,live_pool,rule_for
+  if override(b):
+   bank,categories=live_pool(rule_for(product.get('clipo_product_id')),cb.api,b)
+   chosen=random.Random(key+'-customer-music').choice(bank)
+   for clip in draft['clips']:
+    if clip.get('trackId')=='audio':clip['props'].update(src=chosen['url'],startFrom=0,loop=True)
+   save(out/'customer-music-choice.json',{'id':chosen['id'],'name':chosen['name'],'categories':chosen.get('categories'),'user_note':b['bgm_override']['user_note']})
   report=bgm_preflight(draft,product.get('clipo_product_id'),cb.api,b)
   if report:save(out/'bgm-preflight.json',report)
   if caption_enabled(product.get('clipo_product_id')):
