@@ -66,3 +66,5 @@
 用户要求Clipo内统一品牌入口时，delivery_share consolidate --dry-run / consolidate复用指定已有group_id，source_group_ids逐个现读，name为总入口；保留日期brief标题及旧独立分享，不用本地文件夹冒充。
 
 在有效check_then_bulk委托下，已实际检查的单条平台误报可用delegated_review_resolution记录独立Agent结论；必须逐条绑定当前媒体、原驳回和真实证据，技术/视觉先通过。不得改AI结果或伪装用户看过，不因模板随机就豁免真实遮挡/断词/音画问题。
+
+同一单条demo正文需要AI动作时，用preview_ai_segment_ids按brief/段绑定单个源和实看证据SHA；仅当前V01许可有效，不授权后续量产。
