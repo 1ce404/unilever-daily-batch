@@ -402,7 +402,7 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  effects=read(assets/'effects.json');fxrows=[(j,s) for j,s in enumerate(script['segments']) if s.get('effect')];chosen_titles=random_title_templates(effects,key,len(fxrows));draft['clips']=[x for x in draft['clips'] if x['trackId']!='effect']
  instances={}
  for j,(segment_index,s) in enumerate(fxrows):
-  template=chosen_titles[j];code,params=title_template_instance(template,s['effect']['params'],cfg);td.validate_code(code);start,end=evidence['segment_frames'][segment_index:segment_index+2];cid=s['id']+'-x0';draft['clips'].append({'id':cid,'trackId':'effect','from':start,'durationInFrames':min(end-start,66),'component':'RemotionClip','props':{'code':code,'params':params,'x':0,'y':0,'scale':1}})
+  template=chosen_titles[j];code,params=title_template_instance(template,s['effect']['params'],cfg);td.validate_code(code);start,end=evidence['segment_frames'][segment_index:segment_index+2];cid=s['id']+'-x0';draft['clips'].append({'id':cid,'trackId':'effect','from':start,'durationInFrames':min(end-start,66),'component':'RemotionClip','props':{'code':code,'params':params,'x':0.0,'y':0.0,'scale':1.0}})
   instances[cid]={'template_id':template['id'],'source_code_sha256':hashlib.sha256(template['code'].encode()).hexdigest(),'applied_code_sha256':hashlib.sha256(code.encode()).hexdigest(),'visual_review_note':'Current template preview/source reviewed; task-owned complete-layer adapter preserves components. New rendered scene clearance still requires actual frame review.'}
  v['flower_template_instances']=instances
  evidence['flower_template_instances']=instances

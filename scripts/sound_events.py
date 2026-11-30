@@ -94,7 +94,7 @@ def apply_plan(d,plan,catalog):
         cid='event-sfx-'+str(i+1)
         if any(c.get('id')==cid for c in result['clips']):raise RuntimeError('音效ID与受保护图层冲突')
         result['clips'].append(dict(id=cid,trackId='sound_effects',component='AudioClip',**{'from':start},durationInFrames=length,
-                                   props=dict(src=row['url'],volume=volume,startFrom=offset,playbackRate=1,loop=False,fadeIn=0,fadeOut=min(3,length))))
+                                   props=dict(src=row['url'],volume=volume,startFrom=offset,playbackRate=1.0,loop=False,fadeIn=0,fadeOut=min(3,length))))
         notes[cid]=dict(role=role,review_note=note,sound_id=row['id'])
     return result,notes
 
