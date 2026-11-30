@@ -100,7 +100,10 @@ def cut_checks(brief, draft, voice=None):
         seg = str(c["id"]).split("-")[0]
         tags, x = plan.get(seg), idx.get(_name(c)) or {}
         if tags and x and not tags & set(x.get("tags") or []):
-            out.append(f"第{seg}段画面「{(x.get('name') or '')[:16]}」不在计划标签 {sorted(tags)} 里")
+            from demo_authorization import preview_ai_ids
+            bound = preview_ai_ids(brief, cfg, brief['brief_id']+'-V01', seg)
+            if not (x.get('ai_generated') and x.get('id') in bound and all(t.startswith('AI-') for t in tags)):
+                out.append(f"第{seg}段画面「{(x.get('name') or '')[:16]}」不在计划标签 {sorted(tags)} 里")
     from quality_contract import cut_issues
     from subtitle_modes import mode_for_brief, live_policy_for_product
     current_subtitle_policy=live_policy_for_product(prod.get('clipo_product_id'),cb.api)
