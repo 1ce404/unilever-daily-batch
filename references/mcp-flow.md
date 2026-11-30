@@ -28,7 +28,7 @@
    - `get_video_script` 回读核对：段数一致、每段一字不差、每段开改写。不一致就停，报给用户。
 3. **生成**：先报条数。`generate_video_cuts(script_id, quantity, add_compliance_watermark=true, compliance_watermark_position="bottom_right", compliance_watermark_mode=<config watermark.mode>)`。demo `quantity=1`；量产 = 排期数 − 已合格数。
 4. **读回新 cut**：`list_video_cuts(product_id)` 按 `script_id` 过滤，比提交前多出的就是这批。
-5. **改写闸门**：每条 `get_video_cut(cut_id, with_draft=true)`，按 `overlay` 轨 clip id `s<段>-<序>` 把同段字幕拼回该段口播，写进 `$R/mcp/rewrites.json`：`{cut_id: {"brief_id": ..., "texts": [每段全文]}}`。跑 `lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.json`。被拦的 cut 不渲染，记驳回原因。
+5. **改写闸门**：每条 `get_video_cut(cut_id, with_draft=true)`，按 `overlay` 轨 clip id `s<段>-<序>` 把同段字幕按序号用「，」拼回该段口播（不用「，」拼会把多句连成一句，误报短句超长），写进 `$R/mcp/rewrites.json`：`{cut_id: {"brief_id": ..., "texts": [每段全文]}}`。跑 `lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.json`。被拦的 cut 不渲染，记驳回原因。
 6. **改草稿（一次渲对）**：按品牌 config 一次改完，`update_video_cut(cut_id, draft)` 后 `get_video_cut(with_draft=true)` 回读：
    - 音量：`audio` 轨用 `bgm_volume`，`voiceover` 轨用 `voice_volume`，`sound_effects` 轨用 `sfx_volume`（产品 config 优先）。
    - BGM 分类：配了 `bgm_categories` 时从这些分类的 `list_background_music` 里换。
