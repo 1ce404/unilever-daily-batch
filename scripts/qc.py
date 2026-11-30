@@ -102,7 +102,10 @@ def cut_checks(brief, draft, voice=None):
         if tags and x and not tags & set(x.get("tags") or []):
             from demo_authorization import preview_ai_ids
             bound = preview_ai_ids(brief, cfg, brief['brief_id']+'-V01', seg)
-            if not (x.get('ai_generated') and x.get('id') in bound and all(t.startswith('AI-') for t in tags)):
+            from common import aigc_problem,demo_problem
+            task_ids=(cfg.get('approved_ai_hook_ids') or {}).get(brief['brief_id'],[]) if seg==str(brief['segments'][0]['id']) else ((cfg.get('approved_ai_segment_ids') or {}).get(brief['brief_id'],{}) or {}).get(seg,[])
+            task_bound=x.get('ai_generated') and x.get('id') in task_ids and not aigc_problem(brief) and not demo_problem(brief) and all(t.startswith('AI-') for t in tags)
+            if not (x.get('ai_generated') and x.get('id') in bound and all(t.startswith('AI-') for t in tags)) and not task_bound:
                 out.append(f"第{seg}段画面「{(x.get('name') or '')[:16]}」不在计划标签 {sorted(tags)} 里")
     from quality_contract import cut_issues
     from subtitle_modes import mode_for_brief, live_policy_for_product
