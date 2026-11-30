@@ -93,7 +93,7 @@ def apply_plan(d,plan,catalog):
         if not isinstance(offset,int) or offset<0 or not isinstance(length,int) or length<1 or start+length>end or offset+length>math.ceil(float(row['duration'])*fps):raise RuntimeError('音效时段越界，不循环/拉伸凑长')
         cid='event-sfx-'+str(i+1)
         if any(c.get('id')==cid for c in result['clips']):raise RuntimeError('音效ID与受保护图层冲突')
-        result['clips'].append(dict(id=cid,trackId='sound_effects',component='AudioClip',**{'from':start},durationInFrames=length,
+        result['clips'].append(dict(id=cid,trackId='sound_effects',component='AudioClip',**{'from':start},durationInFrames=length,transitionIn=None,transitionOut=None,motion=None,
                                    props=dict(src=row['url'],volume=volume,startFrom=offset,playbackRate=1.0,loop=False,fadeIn=0,fadeOut=min(3,length))))
         notes[cid]=dict(role=role,review_note=note,sound_id=row['id'])
     return result,notes

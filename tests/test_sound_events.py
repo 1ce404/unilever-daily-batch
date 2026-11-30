@@ -12,6 +12,15 @@ def event(role='product',sound_id='0',at=30):return dict(role=role,sound_id=soun
 def report(role='product',identity='media.test/0.mp3',at=30):return dict(entries=[dict(role=role,source=identity,**{'from':at})],errors=[])
 
 class SoundEventTests(unittest.TestCase):
+    def test_native_readback_materializes_only_explicit_null_transitions(self):
+        d,_=s.apply_plan(draft(),[event()],catalog());back=copy.deepcopy(d)
+        for clip in back['clips']:
+            if clip.get('trackId')=='sound_effects':
+                for field in ('transitionIn','transitionOut','motion'):clip.setdefault(field,None)
+        self.assertEqual(s.signature(d),s.signature(back))
+        back['clips'][-1]['props']['volume']=.9
+        self.assertNotEqual(s.signature(d),s.signature(back))
+
     def test_bgm_voice_muted_disabled_offscreen_do_not_satisfy_minimum(self):
         self.assertTrue(s.draft_issues(draft()))
         d,notes=s.apply_plan(draft(),[event()],catalog());self.assertFalse(s.draft_issues(d))
