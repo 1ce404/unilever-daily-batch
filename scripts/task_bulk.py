@@ -349,8 +349,6 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  if ref:
   v['native_platform_texts_before_override']=got;got=approved_copy_variants(b,key,plan,ref);v['texts']=got;v['whole_voice_copy_source']={'source':'Agent-reviewed batch rewrite of approved mother script','file':ref['path'],'sha256':td.digest(got)}
  if len(got)!=len(b['segments']):raise RuntimeError('Missing actual per-video native rewrite')
- if cfg.get('task_bulk_title_sound_palette'):
-  v['sound_effect_plan']=title_sound_plan(draft,read(root/'clipo/task-inventory/sfx.json'),cfg['task_bulk_title_sound_palette'],key)
  from lint_copy import lint_text,lint_script
  from common import voiced
  prod=cfg['products'][b['product_key']];issues=[m for t in got for level,m in lint_text(t,cfg,prod) if level=='error']+[m for level,m in lint_script(got,voiced(b['segments']),b,cfg,prod) if level=='error']
@@ -460,6 +458,8 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  from common import voiced
  prod=cfg['products'][b['product_key']];issues=[m for t in got for level,m in lint_text(t,cfg,prod) if level=='error']+[m for level,m in lint_script(got,voiced(b['segments']),b,cfg,prod) if level=='error']
  if issues:raise RuntimeError('Approved copy invalid '+str(issues))
+ if cfg.get('task_bulk_title_sound_palette'):
+  v['sound_effect_plan']=title_sound_plan(draft,read(root/'clipo/task-inventory/sfx.json'),cfg['task_bulk_title_sound_palette'],key)
  v.update(voice=voice['voice_type'],texts=got,copy_issues=[],voice_cmd=False,duration_s=draft['composition']['durationInFrames']/draft['composition']['fps'],native_variant={'subtitle_style_id':styleid,'font_id':fontid,'font_family':font['name'],'bgm_id':musicid,'upper_templates':[x['id'] for x in chosen_titles],'voice_gain_db':asset['gain_db']})
  save(work/'prepared.json',{'draft':draft,'evidence':evidence,'variant':v['native_variant'],'voice':v['voice']})
  if repair_revision:v['task_bulk_prepared_path']=str((work/'prepared.json').resolve())

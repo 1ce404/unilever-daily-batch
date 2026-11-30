@@ -68,6 +68,9 @@ def validate(item):
  frames=item.get('duration_frames',120)
  if type(frames) is not int or not 1<=frames<=180:raise RuntimeError('One native preview is limited to six seconds')
  if 'src' in item.get('native_params',{}):raise RuntimeError('Real image binding cannot be overridden')
+ for asset in item.get('native_assets') or []:
+  name=asset.get('name','');path=Path(asset.get('file',''))
+  if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',name) or name in {'src','bounds','polygon','source_width','source_height','placement'} or not path.is_absolute() or not path.is_file() or filehash(path)!=asset.get('sha256'):raise RuntimeError('Native derived asset binding changed')
  code_for(item)
 
 def upload(path,out):
@@ -145,6 +148,9 @@ def main():
      if not check.get('passed') or check.get('image_sha256')!=item['image_sha256'] or check.get('code_hash')!=hashlib.sha256(code_for(item).encode()).hexdigest():raise RuntimeError('Actual same-product pilot inspection required')
     bg=lookup_segment(cfg['products'][item['product']]['clipo_product_id'],item['background_segment_id']);src=cb.api('POST','/storage/download-tokens',{'object_key':upload(item['image'],out)})['download_url']
     draft_item=copy.deepcopy(item)
+    for asset in item.get('native_assets') or []:
+     asset_url=cb.api('POST','/storage/download-tokens',{'object_key':upload(asset['file'],out)})['download_url']
+     draft_item.setdefault('native_params',{})[asset['name']]=asset_url
     if item.get('source_mode')=='video':
      source=lookup_segment(cfg['products'][item['product']]['clipo_product_id'],item['source_segment_id'])
      duration=(source.get('video_info') or {}).get('duration') or (source['end_ms']-source['begin_ms'])/1000
