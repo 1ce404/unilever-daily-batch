@@ -323,7 +323,17 @@ def main():
   report=bgm_preflight(draft,product.get('clipo_product_id'),cb.api,b)
   if report:save(out/'bgm-preflight.json',report)
   if caption_enabled(product.get('clipo_product_id')):
-   save(out/'caption-preflight.json',preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,b,cfg),cb.fetch_file))
+   try:
+    caption_report=preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,b,cfg),cb.fetch_file)
+   except RuntimeError as exc:
+    if str(exc)!='主字幕现有字体缺字，需先修订字体':raise
+    from font_rotation import live_candidates,choose,apply_draft as apply_font,assignment
+    preferred=script['config']['subtitle_style'].get('font_ids') or []
+    candidates,checked=live_candidates(cb.api,cb.fetch_file,''.join(s['text'] for s in b['segments']),preferred)
+    font=choose(candidates,b,key);draft=apply_font(draft,font)
+    save(out/'font-coverage-repair.json',assignment(font,checked))
+    caption_report=preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,b,cfg),cb.fetch_file)
+   save(out/'caption-preflight.json',caption_report)
   from production_diversity import enabled as diversity_enabled,prepare as prepare_diversity
   if diversity_enabled(product.get('clipo_product_id')):save(out/'diversity-preflight.json',prepare_diversity(draft,b,v,key,st))
   save(out/'draft.json',draft);save(out/'timing-and-sources.json',evidence)
