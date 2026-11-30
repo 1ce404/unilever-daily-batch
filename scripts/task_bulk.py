@@ -16,6 +16,16 @@ def read(p):return td.load(p)
 def validate_budget(plan,key,now):
  if key not in plan['keys'] or now-plan['at']>7200:raise RuntimeError('Missing current matching bulk TTS budget')
 
+def inspect(a,cfg):
+ """Read exact current owned cut drafts for composition readback diagnosis; zero mutations."""
+ st=cb.State(a.run);scope=read(a.plan);keys=scope.get('keys') or []
+ if not keys or len(keys)!=len(set(keys)):raise RuntimeError('Explicit unique inspection keys required')
+ for key in keys:
+  v=st.videos.get(key) or {}
+  if v.get('brief_id')!=a.brief or not v.get('cut_id'):raise RuntimeError('Inspection scope is not current owned cuts')
+  actual=cb.api('GET','/video-cuts/'+v['cut_id']);save(Path(a.run)/'task-bulk'/key/'current-cut-readback.json',actual)
+  print(key,'saved exact current cut readback; zero State/API writes',flush=True)
+
 def trim_title_ends(clips,ends):
  for cid,end in ends.items():
   matches=[c for c in clips if c['id']==cid]
@@ -438,5 +448,5 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  return draft
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('cmd',choices=['budget','refresh','resume','repair','repair_batch','hold','allocate','copies']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--quantity',type=int,default=9);p.add_argument('--plan');p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';globals()[a.cmd](a,cfg)
+ p=argparse.ArgumentParser();p.add_argument('cmd',choices=['budget','refresh','resume','repair','repair_batch','hold','allocate','copies','inspect']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--quantity',type=int,default=9);p.add_argument('--plan');p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';globals()[a.cmd](a,cfg)
 if __name__=='__main__':main()
