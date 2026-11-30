@@ -30,7 +30,9 @@ def reflow(draft, tts, texts, cfg, chunks=None):
     old = [c for c in draft['clips'] if c['trackId'] == 'overlay']
     if not old or norm(''.join(c['props']['text'] for c in sorted(old, key=lambda c: c['from']))).casefold() != norm(''.join(texts)).casefold():
         raise RuntimeError('Existing subtitles and actual batch copy differ')
-    signature = lambda c: {k: v for k, v in c['props'].items() if k not in ('text', 'text_color')}
+    native_v2=all(c.get('component')=='SubtitleV2Clip' for c in old)
+    ignored=('text','text_color','style','highlight_style') if native_v2 else ('text','text_color')
+    signature = lambda c: {k: v for k, v in c['props'].items() if k not in ignored}
     if any(signature(c) != signature(old[0]) for c in old):
         raise RuntimeError('Existing per-video subtitle style is not uniform')
     template = old[0]
@@ -43,13 +45,35 @@ def reflow(draft, tts, texts, cfg, chunks=None):
     captions = []
     from quality_contract import contract
     maximum = contract(cfg).get('subtitle_max_units', 12)
-    from caption_segmentation import terms_for
-    for i, cue in enumerate(semantic_cues(tts, texts, draft['composition']['fps'], max_units=maximum, chunks=chunks, protected_terms=terms_for(cfg=cfg))):
+    from caption_segmentation import terms_for,native_cues,partition
+    terms=terms_for(cfg=cfg)
+    # Partition each original semantic role independently. A soft preference is
+    # insufficient: the optimizer must not attach a role's tail to the next.
+    if chunks is None:
+        offset=0;boundaries={0};chunks=[]
+        for token in tts.get('timeline',{}).get('items',[]):
+            offset+=len(norm(token['text']));boundaries.add(offset)
+        offset=0
+        for text in texts:
+            size=len(norm(text));local={z-offset for z in boundaries if offset<=z<=offset+size}
+            chunks.extend(row[2] for row in partition(text,local,terms,maximum))
+            offset+=size
+    role_ends=[];offset=0
+    for text in texts:
+        offset+=len(norm(text));role_ends.append(offset)
+    for i, cue in enumerate(native_cues(tts,texts,draft['composition']['fps'],terms,maximum,chunks)):
+        start=cue.pop('char_start');end=cue.pop('char_end')
+        role=next(j for j,stop in enumerate(role_ends,1) if start<stop)
+        if end>role_ends[role-1]:
+            raise RuntimeError('Caption chunk crosses an original semantic role')
         c = copy.deepcopy(template)
-        c.update(cue, id=f's-reflow-{i}', transitionIn=None, transitionOut=None, motion=None)
+        c.update(cue, id=f's{role}-{i}', transitionIn=None, transitionOut=None, motion=None)
         c['props']['text'] = c.pop('text')
-        c['props']['text_color'] = base_color
-        for rule in rules:
+        if cfg.get('caption_end_punctuation')=='omit':
+            from task_demo import caption_text
+            c['props']['text']=caption_text(c['props']['text'],cfg)
+        if not native_v2:c['props']['text_color'] = base_color
+        for rule in ([] if native_v2 else rules):
             if any(term in c['props']['text'] for term in rule['terms']):
                 color = rule['color']
                 if str(base_color).lower() == '#000000':
@@ -171,7 +195,7 @@ def main():
     out = root/'caption-repair'/plan['revision']
     out.mkdir(parents=True, exist_ok=True)
     prepared = []
-    libraries = {}
+    libraries = {};mode_policies={}
     for key in plan['keys']:
         v = st.videos[key]
         if v.get('customer_rework_required') or v['brief_id'] not in set(cfg.get('task_native_bulk_briefs') or ('1126-L02', '1126-L03')) or key.endswith('V01'):
@@ -192,14 +216,21 @@ def main():
         draft = reflow(source_base, tts, v['texts'], cfg, chunks=plan.get('caption_chunks',{}).get(key))
         from caption_segmentation import enabled as caption_enabled,preflight_existing,terms_for
         brief=briefs[v['brief_id']];product=cfg['products'][brief['product_key']]
+        from subtitle_modes import live_policy_for_product,apply_draft as modes_draft
+        pid=product.get('clipo_product_id')
+        if pid not in mode_policies:mode_policies[pid]=live_policy_for_product(pid,cb.api)
+        if mode_policies[pid]:draft,assignment=modes_draft(draft,mode_policies[pid],brief,key)
+        else:assignment=None
+        from subtitle_highlight import policy_for_product,apply_draft as highlight_draft
+        if policy_for_product(pid):draft=highlight_draft(draft,policy_for_product(pid))
         if caption_enabled(product.get('clipo_product_id')):
             td.save(out/(key+'-caption-preflight.json'),preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,brief,cfg),cb.fetch_file))
         issues = cut_checks(briefs[v['brief_id']], draft, v.get('voice'))
         if issues:
             raise RuntimeError('Caption repair gate '+key+': '+str(issues))
         sig = td.digest(stable_media(draft))
-        prepared.append((key, cut, draft, sig))
-    budget = {'plan': plan, 'hashes': {k:s for k,c,d,s in prepared}, 'TTS': 0, 'new_videos': 0, 'rerenders':len(prepared)}
+        prepared.append((key, cut, draft, sig, assignment))
+    budget = {'plan': plan, 'hashes': {k:s for k,c,d,s,m in prepared}, 'TTS': 0, 'new_videos': 0, 'rerenders':len(prepared)}
     if a.dry_run:
         td.save(out/'budget.json', {**budget, 'at': time.time()})
         print('DRY-RUN',len(prepared),'same-cut caption rerenders, 0 TTS, 0 new videos')
@@ -207,7 +238,7 @@ def main():
     prior = td.load(out/'budget.json')
     if time.time()-prior['at'] > 3600 or {k:prior[k] for k in budget} != budget:
         raise RuntimeError('Missing exact recent caption repair dry-run')
-    for key, cut, draft, sig in prepared:
+    for key, cut, draft, sig, assignment in prepared:
         receipt = out/(key+'-'+sig[:16]+'.json')
         if receipt.exists():
             print(key, 'reuse existing render receipt; no resubmit')
@@ -225,6 +256,7 @@ def main():
         job = cb.api('POST', '/render-jobs', {'spec':back['draft'], 'cut_id':cut['id'], 'options':{'codec':'h264','quality':'high','scale':1}, 'idempotency_key':'caption-repair-'+cut['id']+'-'+sig[:16]}, tries=1)
         td.save(receipt, job)
         v = st.videos[key]
+        if assignment:v['subtitle_modes_assignment']=assignment
         v.update(render_job=job['job_id'], stage='rendering', ai_review=None, ai_reason=None, qc_issues=[], quality_facts=cut_facts(back['draft']), caption_repair=str(receipt))
         for field in ('object_key','error','last_error','media_qc','visual_review','review_waived'):
             v.pop(field, None)

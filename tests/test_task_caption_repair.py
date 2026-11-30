@@ -134,3 +134,28 @@ class NativeMainFramingTest(unittest.TestCase):
             for field,value in [('x',float('nan')),('scale',True),('scale',1.6),('x',163),('y',289)]:
                 candidate=copy.deepcopy(rules);candidate['7-0'][field]=value
                 with self.subTest(field=field,value=value),self.assertRaises(RuntimeError):frame_main(draft,candidate)
+
+
+class NativeRoleReflowTest(unittest.TestCase):
+    def test_reflow_preserves_roles_v2_geometry_and_mixed_style_compatibility(self):
+        texts=['十二月披发也要精致。','天然鲜花精油，搭配4D玻尿酸。']
+        whole=''.join(texts)
+        tts={'timeline':{'items':[{'text':c,'start_ms':i*100,'end_ms':(i+1)*100} for i,c in enumerate(whole)]}}
+        clips=[]
+        for i,text in enumerate(texts):
+            clips.append({'id':f's{i+1}-0','trackId':'overlay','component':'SubtitleV2Clip','from':i*100,'durationInFrames':100,'props':{'text':text,'font_size':36,'font_family':'kept','y':230,'style':{'fill':'white' if i else 'black'},'highlight_style':None}})
+        voice={'id':'voice','trackId':'voiceover','props':{'src':'same.wav'}}
+        result=reflow({'composition':{'fps':30},'clips':clips+[voice]},tts,texts,{'caption_end_punctuation':'omit'})
+        captions=[c for c in result['clips'] if c['trackId']=='overlay']
+        self.assertTrue(all('text_color' not in c['props'] for c in captions))
+        self.assertEqual({c['id'].split('-')[0] for c in captions},{'s1','s2'})
+        self.assertTrue(all(c['props']['y']==230 and c['props']['font_family']=='kept' for c in captions))
+        self.assertTrue(all(c['props']['text'][-1] not in '，。！？' for c in captions))
+        self.assertEqual([c for c in result['clips'] if c['trackId']!='overlay'],[voice])
+
+    def test_explicit_chunk_cannot_cross_semantic_roles(self):
+        texts=['头发柔顺亮泽。','冬天也想香香出场。'];whole=''.join(texts)
+        tts={'timeline':{'items':[{'text':c,'start_ms':i*100,'end_ms':(i+1)*100} for i,c in enumerate(whole)]}}
+        clips=[{'id':'s1-0','trackId':'overlay','component':'SubtitleV2Clip','from':0,'durationInFrames':100,'props':{'text':whole,'font_size':36,'style':{}}}]
+        with self.assertRaisesRegex(RuntimeError,'crosses'):
+            reflow({'composition':{'fps':30},'clips':clips},tts,texts,{},chunks=['头发柔顺亮泽冬天','也想香香出场'])
