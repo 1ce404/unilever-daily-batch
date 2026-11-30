@@ -547,7 +547,7 @@ def check_plan(r):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["submit", "poll", "report", "sets", "shots", "reject", "inspect"])
+    ap.add_argument("cmd", choices=["submit", "poll", "report", "sets", "shots", "reject"])
     ap.add_argument("--config", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--plan", required=True, help="$R/aigc/<名字>.json")
@@ -560,21 +560,6 @@ def main():
     cfg = load_config(args.config)
     cb.BASE, cb.CFG = cfg["clipo"]["base_url"].rstrip("/") + "/api/v1", cfg
     r = Run(cfg, args.plan)
-    if args.cmd == "inspect":
-        import hashlib
-        out=Path(args.run)/'aigc'/(Path(args.plan).stem+'-inspection');out.mkdir(parents=True,exist_ok=True)
-        ids={slot['segment_id']:key for key,slot in r.st['slots'].items() if slot.get('segment_id')}
-        current={m['id']:m for m in product_segments(r.product['clipo_product_id']) if m['id'] in ids}
-        rows=[]
-        for sid,key in ids.items():
-            m=current[sid];video=out/(sid+'.mp4');board=out/(sid+'-board.jpg')
-            if not video.exists():cb.fetch_file(m['object_url'],video)
-            duration=(m['end_ms']-m['begin_ms'])/1000
-            subprocess.run(['ffmpeg','-v','error','-y','-i',str(video),'-vf','fps=2,scale=270:-2,tile=4x3','-frames:v','1',str(board)],check=True)
-            rows.append({'slot':key,'segment_id':sid,'source_generation_id':r.st['slots'][key]['attempts'][-1]['generation_id'],'video':str(video.resolve()),'board':str(board.resolve()),'duration':duration,'sha256':hashlib.sha256(video.read_bytes()).hexdigest(),'segment':m,'review_status':'pending_actual_frame_review'})
-        (out/'manifest.json').write_text(json.dumps({'items':rows,'scope':'read-only download and sampling; no visual pass claimed'},ensure_ascii=False,indent=2))
-        print('Downloaded and sampled',len(rows),'actual AI sources:',out)
-        return
     if args.cmd == "sets":
         cmd_sets(r, args)
         return

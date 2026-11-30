@@ -68,9 +68,6 @@ def validate(item):
  frames=item.get('duration_frames',120)
  if type(frames) is not int or not 1<=frames<=180:raise RuntimeError('One native preview is limited to six seconds')
  if 'src' in item.get('native_params',{}):raise RuntimeError('Real image binding cannot be overridden')
- for asset in item.get('native_assets') or []:
-  name=asset.get('name','');path=Path(asset.get('file',''))
-  if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',name) or name in {'src','bounds','polygon','source_width','source_height','placement'} or not path.is_absolute() or not path.is_file() or filehash(path)!=asset.get('sha256'):raise RuntimeError('Native derived asset binding changed')
  code_for(item)
 
 def upload(path,out):
@@ -133,8 +130,8 @@ def main():
    if status['status']!='success' or not media.exists():raise RuntimeError('No completed local composite')
    save(out/(item['key']+'-inspection.json'),{'passed':True,'item_hash':digest(item),'image_sha256':item['image_sha256'],'code_hash':hashlib.sha256(code_for(item).encode()).hexdigest(),'render_job_id':status['job_id'],'media_sha256':filehash(media),'reviewer':'Agent','review_note':a.review_note,'human_approved':False});print('Agent inspection recorded, human approval pending',item['key']);return
   if a.cmd=='render':
-   from sync_skill import assert_local
-   if not a.dry_run:assert_local(Path(__file__).resolve().parents[1])
+   from sync_skill import assert_current
+   if not a.dry_run:assert_current(Path(__file__).resolve().parents[1])
    receipt=out/('dryrun-'+digest([x['key'] for x in rows])[:12]+'.json');payload={'plan_hash':digest(plan),'keys':[x['key'] for x in rows],'code_hashes':{x['key']:hashlib.sha256(code_for(x).encode()).hexdigest() for x in rows}}
    if a.dry_run:save(receipt,{**payload,'at':time.time()});print('DRY-RUN cloud AI material composites',len(rows),payload['keys']);return
    prev=json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -148,9 +145,6 @@ def main():
      if not check.get('passed') or check.get('image_sha256')!=item['image_sha256'] or check.get('code_hash')!=hashlib.sha256(code_for(item).encode()).hexdigest():raise RuntimeError('Actual same-product pilot inspection required')
     bg=lookup_segment(cfg['products'][item['product']]['clipo_product_id'],item['background_segment_id']);src=cb.api('POST','/storage/download-tokens',{'object_key':upload(item['image'],out)})['download_url']
     draft_item=copy.deepcopy(item)
-    for asset in item.get('native_assets') or []:
-     asset_url=cb.api('POST','/storage/download-tokens',{'object_key':upload(asset['file'],out)})['download_url']
-     draft_item.setdefault('native_params',{})[asset['name']]=asset_url
     if item.get('source_mode')=='video':
      source=lookup_segment(cfg['products'][item['product']]['clipo_product_id'],item['source_segment_id'])
      duration=(source.get('video_info') or {}).get('duration') or (source['end_ms']-source['begin_ms'])/1000
@@ -166,8 +160,8 @@ def main():
     d=cb.api('GET','/render-jobs/'+json.loads(r.read_text())['job_id']);save(out/(item['key']+'-status.json'),d);print(item['key'],d['status'],d.get('error_message',''),flush=True)
     if d['status']=='success':cb.fetch_file(d['download_url'],out/(item['key']+'.mp4'))
   else:
-   from sync_skill import assert_local
-   if not a.dry_run:assert_local(Path(__file__).resolve().parents[1])
+   from sync_skill import assert_current
+   if not a.dry_run:assert_current(Path(__file__).resolve().parents[1])
    if a.dry_run:print('DRY-RUN register task-owned AI composites',len(rows));save(out/'register-dryrun.json',{'keys':[x['key'] for x in rows],'plan_hash':digest(plan),'at':time.time()});return
    dry=json.loads((out/'register-dryrun.json').read_text())
    if dry['keys']!=[x['key'] for x in rows] or dry['plan_hash']!=digest(plan) or time.time()-dry['at']>3600:raise RuntimeError('Need matching register dry-run')

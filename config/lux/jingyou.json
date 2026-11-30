@@ -105,18 +105,5 @@
     "产品质地"
   ],
   "_ingredient_note": "用户 11-10：口播提到成分 / 技术（如 SCA）的那句配质地画面；brief 没指定 visual_tags 时自动按这个配",
-  "_footage_tags_note_1119": "用户 11-19：L01/L03 开头用 AIGC 产品前贴（纯产品氛围，无人物），标签 AI香氛产品前贴",
-  "cta_target": "live_room",
-  "cta_sticker_category": "戳直播间头像-箭头",
-  "cta_forbidden_phrases": [
-    "戳小黄车",
-    "点击小黄车",
-    "戳商品卡",
-    "点击商品卡",
-    "戳链接",
-    "戳下方链接",
-    "点下方链接",
-    "点击链接",
-    "点击下方链接"
-  ]
+  "_footage_tags_note_1119": "用户 11-19：L01/L03 开头用 AIGC 产品前贴（纯产品氛围，无人物），标签 AI香氛产品前贴"
 }

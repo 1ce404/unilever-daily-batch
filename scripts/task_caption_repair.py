@@ -19,10 +19,75 @@ def norm(text):
     return re.sub(r'[^\w\u4e00-\u9fff]', '', text)
 
 
-def semantic_cues(tts, texts, fps, max_units=12, chunks=None, protected_terms=None):
-    from caption_segmentation import native_cues, terms_for
-    return [{k:v for k,v in cue.items() if k not in ('char_start','char_end')}
-            for cue in native_cues(tts,texts,fps,protected_terms or terms_for(),max_units,chunks)]
+def semantic_cues(tts, texts, fps, max_units=10, chunks=None):
+    whole = ''.join(norm(t) for t in texts)
+    tokens, position, punct = [], 0, set()
+    for item in tts.get('timeline', {}).get('items', []):
+        word = norm(item['text'])
+        if not word:
+            if re.search(r'[，。！？、；：,.!?;:]', item['text']):
+                punct.add(position)
+            continue
+        tokens.append({**item, 'a': position, 'b': position + len(word)})
+        position += len(word)
+        if re.search(r'[，。！？、；：,.!?;:]\s*$', item['text']):
+            punct.add(position)
+    if ''.join(norm(t['text']) for t in tokens).casefold() != whole.casefold():
+        raise RuntimeError('Cached native word timing differs from actual full copy')
+    atoms = sorted((m.start(), m.end()) for term in TERMS
+                   for m in re.finditer(re.escape(term), whole))
+    boundaries = {0, *[t['b'] for t in tokens]}
+    if chunks is None and any(a not in boundaries or b not in boundaries for a, b in atoms):
+        raise RuntimeError('A required name boundary bisects a native token; no guessed timing')
+    planned=[]
+    if chunks is not None:
+        if ''.join(norm(t) for t in chunks).casefold()!=whole.casefold() or any(not norm(t) or len(norm(t))>max_units for t in chunks):
+            raise RuntimeError('Explicit semantic chunks alter copy or exceed single-line limit')
+        offset=0
+        for text in chunks:
+            offset+=len(norm(text));planned.append(offset)
+        if any(z not in boundaries or any(a<z<b for a,b in atoms) for z in planned):
+            raise RuntimeError('Explicit chunk bisects a native token or required product term')
+    cues, cursor = [], 0
+    while cursor < len(whole):
+        stop = min(len(whole), cursor + max_units)
+        following = next(((a, b) for a, b in atoms if b > cursor), None)
+        if planned:
+            end=next(z for z in planned if z>cursor)
+        elif following and following[0] == cursor:
+            end = following[1]
+        elif following and following[0] < stop:
+            a, b = following
+            before = [z for z in punct if cursor < z <= a and z in boundaries]
+            if before:
+                end = min(before)
+            else:
+                end = b if a - cursor == 1 and b - cursor <= max_units else a
+        else:
+            ends = [b for b in boundaries if cursor < b <= stop
+                    and not any(a < b < z for a, z in atoms)]
+            if not ends:
+                raise RuntimeError('No single-line native token boundary')
+            semantic = [b for b in ends if b in punct and b - cursor >= 2]
+            end = min(semantic) if semantic else max(ends)
+            next_phrase = min((z for z in punct if z > end), default=len(whole))
+            if next_phrase - end in (1, 2):
+                earlier = [b for b in ends if b <= end-2]
+                if earlier:
+                    end = max(earlier)
+        selected = [t for t in tokens if t['b'] > cursor and t['a'] < end]
+        if not selected or selected[0]['a'] != cursor or selected[-1]['b'] != end:
+            raise RuntimeError('Caption would bisect native speech token')
+        start = int(selected[0]['start_ms'] * fps // 1000)
+        finish = int(selected[-1]['end_ms'] * fps // 1000)
+        if finish <= start:
+            raise RuntimeError('Invalid caption interval')
+        cues.append({'text': chunks[len(cues)] if chunks is not None else whole[cursor:end], 'from': start,
+                     'durationInFrames': finish - start})
+        cursor = end
+    for left, right in zip(cues, cues[1:]):
+        left['durationInFrames'] = min(left['durationInFrames'], right['from'] - left['from'])
+    return cues
 
 
 def reflow(draft, tts, texts, cfg, chunks=None):
@@ -30,9 +95,7 @@ def reflow(draft, tts, texts, cfg, chunks=None):
     old = [c for c in draft['clips'] if c['trackId'] == 'overlay']
     if not old or norm(''.join(c['props']['text'] for c in sorted(old, key=lambda c: c['from']))).casefold() != norm(''.join(texts)).casefold():
         raise RuntimeError('Existing subtitles and actual batch copy differ')
-    native_v2=all(c.get('component')=='SubtitleV2Clip' for c in old)
-    ignored=('text','text_color','style','highlight_style') if native_v2 else ('text','text_color')
-    signature = lambda c: {k: v for k, v in c['props'].items() if k not in ignored}
+    signature = lambda c: {k: v for k, v in c['props'].items() if k not in ('text', 'text_color')}
     if any(signature(c) != signature(old[0]) for c in old):
         raise RuntimeError('Existing per-video subtitle style is not uniform')
     template = old[0]
@@ -44,36 +107,13 @@ def reflow(draft, tts, texts, cfg, chunks=None):
     base_color = ordinary['props'].get('text_color')
     captions = []
     from quality_contract import contract
-    maximum = contract(cfg).get('subtitle_max_units', 12)
-    from caption_segmentation import terms_for,native_cues,partition
-    terms=terms_for(cfg=cfg)
-    # Partition each original semantic role independently. A soft preference is
-    # insufficient: the optimizer must not attach a role's tail to the next.
-    if chunks is None:
-        offset=0;boundaries={0};chunks=[]
-        for token in tts.get('timeline',{}).get('items',[]):
-            offset+=len(norm(token['text']));boundaries.add(offset)
-        offset=0
-        for text in texts:
-            size=len(norm(text));local={z-offset for z in boundaries if offset<=z<=offset+size}
-            chunks.extend(row[2] for row in partition(text,local,terms,maximum))
-            offset+=size
-    role_ends=[];offset=0
-    for text in texts:
-        offset+=len(norm(text));role_ends.append(offset)
-    for i, cue in enumerate(native_cues(tts,texts,draft['composition']['fps'],terms,maximum,chunks)):
-        start=cue.pop('char_start');end=cue.pop('char_end')
-        role=next(j for j,stop in enumerate(role_ends,1) if start<stop)
-        if end>role_ends[role-1]:
-            raise RuntimeError('Caption chunk crosses an original semantic role')
+    maximum = contract(cfg).get('subtitle_max_units', 10)
+    for i, cue in enumerate(semantic_cues(tts, texts, draft['composition']['fps'], max_units=maximum, chunks=chunks)):
         c = copy.deepcopy(template)
-        c.update(cue, id=f's{role}-{i}', transitionIn=None, transitionOut=None, motion=None)
+        c.update(cue, id=f's-reflow-{i}', transitionIn=None, transitionOut=None, motion=None)
         c['props']['text'] = c.pop('text')
-        if cfg.get('caption_end_punctuation')=='omit':
-            from task_demo import caption_text
-            c['props']['text']=caption_text(c['props']['text'],cfg)
-        if not native_v2:c['props']['text_color'] = base_color
-        for rule in ([] if native_v2 else rules):
+        c['props']['text_color'] = base_color
+        for rule in rules:
             if any(term in c['props']['text'] for term in rule['terms']):
                 color = rule['color']
                 if str(base_color).lower() == '#000000':
@@ -125,11 +165,7 @@ def fit_native_effect_instances(draft,transforms):
                 named=re.search(r'export\s+(?:const|function)\s+([A-Za-z_$][\w$]*)',code)
                 if not named or len(re.findall(r'\bexport\b',code))!=1:raise RuntimeError('Native effect export cannot be safely wrapped')
                 component=named.group(1);code=code[:named.start()]+code[named.start():].replace('export ','',1)
-        if component=='Composition':
-            if rule.get('allow_composition_adapter') is not True or len(re.findall(r'\bComposition\b',code))!=1:
-                raise RuntimeError('Native Composition export needs an explicit adapter')
-            code=re.sub(r'\bComposition\b','BoundNativeComposition',code,count=1)
-            component='BoundNativeComposition'
+        if component=='Composition':raise RuntimeError('Native Composition export needs an explicit adapter')
         transform=f'translate({x}px, {y}px) scale({scale})'
         wrapper='\nexport const Composition = (props) => React.createElement("div", {style: {position: "absolute", inset: 0, transform: '+json.dumps(transform)+', transformOrigin: "50% 0%", pointerEvents: "none"}}, React.createElement('+component+', props));\n'
         c['props']['code']=code+wrapper
@@ -153,21 +189,6 @@ def frame_main(draft, changes):
     return result
 
 
-def reconcile_reports(video,draft,brief,key,preflight,assignment):
-    """Refresh structural records from a validated same-cut repair, never visual pass."""
-    from caption_segmentation import signature
-    if json.loads(json.dumps(signature(draft)))!=preflight['actual_signature']:
-        raise RuntimeError('Repaired caption preflight differs from actual draft')
-    from production_diversity import actual_report
-    report=actual_report(draft,brief,key)
-    if report['errors']:raise RuntimeError('Repaired source plan mismatch: '+str(report['errors']))
-    video['caption_segmentation_report']=copy.deepcopy(preflight)
-    video['production_diversity_report']=report
-    if assignment:video['subtitle_modes_assignment']=copy.deepcopy(assignment)
-    # This is structural evidence only. The current output still needs actual
-    # visual sampling and its own technical report after a new render.
-
-
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--config', required=True)
@@ -175,7 +196,6 @@ def main():
     p.add_argument('--production-skill', required=True)
     p.add_argument('--plan', required=True)
     p.add_argument('--dry-run', action='store_true')
-    p.add_argument('--reconcile-only',action='store_true',help='Refresh verified existing repair reports, no API mutation or render')
     a = p.parse_args()
     root = Path(a.run).resolve()
     snapshot = Path(a.production_skill).resolve()
@@ -211,7 +231,7 @@ def main():
     out = root/'caption-repair'/plan['revision']
     out.mkdir(parents=True, exist_ok=True)
     prepared = []
-    libraries = {};mode_policies={};sound_meta={};sound_catalog=None
+    libraries = {}
     for key in plan['keys']:
         v = st.videos[key]
         if v.get('customer_rework_required') or v['brief_id'] not in set(cfg.get('task_native_bulk_briefs') or ('1126-L02', '1126-L03')) or key.endswith('V01'):
@@ -230,70 +250,24 @@ def main():
         for c in source_base['clips']:
             if c.get('component')=='RemotionClip':validate_code(c['props']['code'])
         draft = reflow(source_base, tts, v['texts'], cfg, chunks=plan.get('caption_chunks',{}).get(key))
-        from caption_segmentation import enabled as caption_enabled,preflight_existing,terms_for
-        brief=briefs[v['brief_id']];product=cfg['products'][brief['product_key']]
-        from subtitle_modes import live_policy_for_product,apply_draft as modes_draft
-        pid=product.get('clipo_product_id')
-        if pid not in mode_policies:mode_policies[pid]=live_policy_for_product(pid,cb.api)
-        if mode_policies[pid]:draft,assignment=modes_draft(draft,mode_policies[pid],brief,key)
-        else:assignment=None
-        from subtitle_highlight import policy_for_product,apply_draft as highlight_draft
-        if policy_for_product(pid):draft=highlight_draft(draft,policy_for_product(pid))
-        palette=plan.get('title_sound_palette')
-        if palette:
-            from sound_events import live_catalog,apply_plan,inspect as sound_report
-            from task_bulk import title_sound_plan
-            if sound_catalog is None:sound_catalog=live_catalog(cb.api)
-            events=title_sound_plan(draft,sound_catalog,palette,key)
-            draft,notes=apply_plan(draft,events,sound_catalog);report=sound_report(draft,sound_catalog,notes)
-            if report['errors']:raise RuntimeError('Title sound repair gate: '+str(report['errors']))
-            sound_meta[key]={'plan':events,'notes':notes,'report':report}
-        if caption_enabled(product.get('clipo_product_id')):
-            td.save(out/(key+'-caption-preflight.json'),preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,brief,cfg),cb.fetch_file))
         issues = cut_checks(briefs[v['brief_id']], draft, v.get('voice'))
         if issues:
             raise RuntimeError('Caption repair gate '+key+': '+str(issues))
         sig = td.digest(stable_media(draft))
-        prepared.append((key, cut, draft, sig, assignment))
-    budget = {'plan': plan, 'hashes': {k:s for k,c,d,s,m in prepared}, 'TTS': 0, 'new_videos': 0, 'rerenders':0 if a.reconcile_only else len(prepared)}
+        prepared.append((key, cut, draft, sig))
+    budget = {'plan': plan, 'hashes': {k:s for k,c,d,s in prepared}, 'TTS': 0, 'new_videos': 0, 'rerenders':len(prepared)}
     if a.dry_run:
         td.save(out/'budget.json', {**budget, 'at': time.time()})
-        print('DRY-RUN',budget['rerenders'],'same-cut caption rerenders, 0 TTS, 0 new videos')
+        print('DRY-RUN',len(prepared),'same-cut caption rerenders, 0 TTS, 0 new videos')
         return
     prior = td.load(out/'budget.json')
     if time.time()-prior['at'] > 3600 or {k:prior[k] for k in budget} != budget:
         raise RuntimeError('Missing exact recent caption repair dry-run')
-    for key, cut, draft, sig, assignment in prepared:
-        v=st.videos[key]
+    for key, cut, draft, sig in prepared:
         receipt = out/(key+'-'+sig[:16]+'.json')
-        if a.reconcile_only and not receipt.exists() and v.get('caption_repair'):
-            # Native JSON can coerce 0 into 0.0: strict JSON digests change even
-            # while validated media values remain exactly equivalent. Reuse only
-            # this current video's existing receipt and saved readback, not an alias.
-            prior_receipt=Path(v['caption_repair']).resolve()
-            saved_after=out/(key+'-after.json')
-            saved_media=stable_media(td.load(saved_after)['draft']) if saved_after.is_file() else {}
-            current_media=stable_media(cut['draft'])
-            # Render success may refresh only the auto cover URL. Prove current
-            # output identity first, then retain every non-cover media field.
-            if cut.get('output_status')!='success' or cut.get('output_object_key')!=v.get('object_key'):raise RuntimeError('Current repaired output is not bound')
-            saved_media.pop('cover_url',None);current_media.pop('cover_url',None)
-            if (prior_receipt.parent!=out.resolve() or not prior_receipt.is_file() or not saved_after.is_file()
-                or saved_media!=current_media
-                or stable_media(cut['draft'])!=stable_media(draft)):
-                raise RuntimeError('Current repair provenance mismatch')
-            receipt=prior_receipt
-        if key in sound_meta:
-            v['sound_effect_plan']=sound_meta[key]['plan'];v['sound_event_notes']=sound_meta[key]['notes'];v['sound_event_report']=sound_meta[key]['report']
         if receipt.exists():
-            job=td.load(receipt)
-            if v.get('render_job')!=job['job_id'] or stable_media(cut['draft'])!=stable_media(draft):raise RuntimeError('Existing repair is no longer current')
-            reconcile_reports(v,cut['draft'],briefs[v['brief_id']],key,td.load(out/(key+'-caption-preflight.json')),assignment)
-            v['qc_issues']=cut_checks(briefs[v['brief_id']],cut['draft'],v.get('voice'))
-            st.save()
-            print(key, 'verified current repair reports; no resubmit',flush=True)
+            print(key, 'reuse existing render receipt; no resubmit')
             continue
-        if a.reconcile_only:raise RuntimeError('No existing current repair receipt; refusing render')
         before = out/(key+'-before.json')
         if before.exists():
             raise RuntimeError('Uncertain previous repair; inspect before retrying '+key)
@@ -307,7 +281,6 @@ def main():
         job = cb.api('POST', '/render-jobs', {'spec':back['draft'], 'cut_id':cut['id'], 'options':{'codec':'h264','quality':'high','scale':1}, 'idempotency_key':'caption-repair-'+cut['id']+'-'+sig[:16]}, tries=1)
         td.save(receipt, job)
         v = st.videos[key]
-        reconcile_reports(v,back['draft'],briefs[v['brief_id']],key,td.load(out/(key+'-caption-preflight.json')),assignment)
         v.update(render_job=job['job_id'], stage='rendering', ai_review=None, ai_reason=None, qc_issues=[], quality_facts=cut_facts(back['draft']), caption_repair=str(receipt))
         for field in ('object_key','error','last_error','media_qc','visual_review','review_waived'):
             v.pop(field, None)

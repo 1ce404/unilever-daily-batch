@@ -5,5 +5,3 @@ learned/
 runs/
 
 .skill-version.json
-.venv/
-*.tmp

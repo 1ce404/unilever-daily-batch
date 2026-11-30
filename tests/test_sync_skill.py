@@ -1,6 +1,6 @@
 # ---------- 文件契约 ----------
 # [INPUT]: 依赖 sync_skill 的版本校验与原地更新；本地 Git 仓库提供离线更新源。
-# [OUTPUT]: 验证离线本地使用、显式远端核验、原地更新与本地改动保护。
+# [OUTPUT]: 验证原目录更新、不生成备份包、文件指纹及本地改动保护。
 # [POS]: tests 的安装更新回归；不连接 GitHub，不改真实安装。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 import hashlib,json,subprocess,sys,tempfile,unittest
@@ -9,23 +9,6 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import sync_skill as s
 class SyncSkillTest(unittest.TestCase):
- def test_local_use_preserves_edits_without_remote_request(self):
-  with tempfile.TemporaryDirectory() as t,patch.object(s,'latest',side_effect=AssertionError('no network')):
-   Path(t,'SKILL.md').write_text('local edit');Path(t,'VERSION').write_text('2026.11.30.158')
-   Path(t,'.skill-version.json').write_text(json.dumps({'commit':'old','files':{'SKILL.md':hashlib.sha256(b'upstream').hexdigest()}}))
-   self.assertEqual(s.assert_local(t),{'version':'2026.11.30.158','base_commit':'old','remote_checked':False})
-   self.assertEqual(Path(t,'SKILL.md').read_text(),'local edit')
- def test_local_unpublished_install_is_usable(self):
-  with tempfile.TemporaryDirectory() as t,patch.object(s,'latest',side_effect=AssertionError('no network')):
-   Path(t,'SKILL.md').write_text('working');Path(t,'VERSION').write_text('2026.11.30.158')
-   self.assertIsNone(s.assert_local(t)['base_commit'])
- def test_local_install_requires_entry_and_numeric_version(self):
-  with tempfile.TemporaryDirectory() as t:
-   with self.assertRaisesRegex(RuntimeError,'SKILL.md'):s.assert_local(t)
-   Path(t,'SKILL.md').write_text('working')
-   with self.assertRaisesRegex(RuntimeError,'VERSION'):s.assert_local(t)
-   Path(t,'VERSION').write_text('unknown')
-   with self.assertRaisesRegex(RuntimeError,'numeric'):s.assert_local(t)
  def test_stale_install_blocks_instead_of_claiming_latest(self):
   with tempfile.TemporaryDirectory() as t,patch.object(s,'latest',return_value='new'):
    with self.assertRaisesRegex(RuntimeError,'校验清单|未同步'):s.assert_current(t)

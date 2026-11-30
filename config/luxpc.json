@@ -115,13 +115,13 @@
   ],
   "open_questions": [
     "每批做哪些产品、多少条（daily_quota 空）",
-    "交付链接命名：先按 TZ-26-MMDD-<品牌>-<产品简称>-brief1"
+    "交付链接命名：先按 TZ-26-MMDD-<品牌>-<产品简称>-brief1",
+    "CTA：QC 没写沐浴露结尾引导哪里，先放宽为直播间 / 链接 / 小黄车，待确认"
   ],
   "review": {
     "doc_parent_token": null,
     "notify_chat_id": null
   },
   "_banned_footage_note": "素材描述里有这些词的，成片不交付（poll 拦）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
-  "_generate_factor_note": "用户 11-19：之后实际需要多少条就产多少条，不再双倍生成；不够数再用 topup 按缺口补",
-  "_cta_note": "2026-11-29按用户确认的品线/SKU入口对齐；具体值见产品cta_target/cta_required/cta_sticker_category及平台三类提示词。"
+  "_generate_factor_note": "用户 11-19：之后实际需要多少条就产多少条，不再双倍生成；不够数再用 topup 按缺口补"
 }

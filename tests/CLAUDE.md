@@ -1,6 +1,4 @@
 # tests/
-
-test_subtitle_size.py: 固定36主字幕不缩字、写回错误拦截；保护角标、封面、花字、声音、源素材、坐标和时间。
 > L2 | 父级: ../CLAUDE.md
 
 本模块以离线测试保护生产状态与返工边界。
@@ -10,10 +8,6 @@ test_subtitle_size.py: 固定36主字幕不缩字、写回错误拦截；保护�
 测试不把平台内容审核替换为结构校验。
 
 成员清单
-- test_sku_cta_sync.py: 单一CTA目标、生成/审核改写、青少年纠正、音色BGM坐标保持、幂等及本地串入口拦截。
-- test_cta_categories.py: 标准箭头分类、网络请求前拦截临时分类/重复资源登记、普通装饰不受影响、清理不改文案/位置。
-- test_cyber_scope.py: 真实Cyber排期分流、CP和单品不串款、继承规则、专属标签、实际选片/字幕改写及绿先黄后门禁。
-- test_qingyang_core.py: 真实青少年排期优先于泛洗护号；控油樱花套组与青少年海盐单瓶独立产品、机制、CTA，保留旧产品路由。
 - test_ai_tags.py: AI 标签分类、场景覆盖与「AI-MMDD-素材方向」命名；旧计划沿用旧标签。
 - test_aigc_gen.py: 生成计划、独立素材绑定与卡审库（文案分级、上下文短词、画面提醒）回归。
 - test_aigc_materials.py: 素材组去重、源区间与播放边界。
@@ -52,5 +46,3 @@ test_subtitle_size.py: 固定36主字幕不缩字、写回错误拦截；保护�
 - test_demo_revision.py: 单条重做绑定原脚本/新待审稿；连续动作跨字幕保留来源、足时和后续真实片段，不改源音轨。
 
 - test_delegated_review_resolution.py: 独立Agent误报判定不改AI原值，旧render/object/原驳回变化、未过视觉或证据篡改全部拒绝。
-
-安装回归同时覆盖离线使用已修改本地版本，以及显式远端核验拒绝伪称同步；均使用临时目录和离线Git夹具。

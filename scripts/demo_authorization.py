@@ -13,17 +13,8 @@ def permits_preview(brief):
             and a.get("review_pending") is True)
 
 
-def preview_ai_ids(brief, cfg, video_key, segment_id=None):
+def preview_ai_ids(brief, cfg, video_key):
     if not permits_preview(brief) or video_key != brief["brief_id"] + "-V01":
         return []
-    if segment_id is not None and segment_id != brief['segments'][0]['id']:
-        import hashlib
-        from pathlib import Path
-        rule = ((cfg.get('preview_ai_segment_ids') or {}).get(brief['brief_id']) or {}).get(segment_id) or {}
-        evidence = Path(rule.get('evidence_path') or '')
-        if (not evidence.is_file() or hashlib.sha256(evidence.read_bytes()).hexdigest() != rule.get('evidence_sha256')
-                or not isinstance(rule.get('segment_id'), str)):
-            return []
-        return [rule['segment_id']]
     ids = (cfg.get("preview_ai_hook_ids") or {}).get(brief["brief_id"], [])
     return list(ids) if isinstance(ids, list) and len(ids) == 1 and isinstance(ids[0], str) else []

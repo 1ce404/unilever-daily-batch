@@ -16,16 +16,6 @@ def read(p):return td.load(p)
 def validate_budget(plan,key,now):
  if key not in plan['keys'] or now-plan['at']>7200:raise RuntimeError('Missing current matching bulk TTS budget')
 
-def inspect(a,cfg):
- """Read exact current owned cut drafts for composition readback diagnosis; zero mutations."""
- st=cb.State(a.run);scope=read(a.plan);keys=scope.get('keys') or []
- if not keys or len(keys)!=len(set(keys)):raise RuntimeError('Explicit unique inspection keys required')
- for key in keys:
-  v=st.videos.get(key) or {}
-  if v.get('brief_id')!=a.brief or not v.get('cut_id'):raise RuntimeError('Inspection scope is not current owned cuts')
-  actual=cb.api('GET','/video-cuts/'+v['cut_id']);save(Path(a.run)/'task-bulk'/key/'current-cut-readback.json',actual)
-  print(key,'saved exact current cut readback; zero State/API writes',flush=True)
-
 def trim_title_ends(clips,ends):
  for cid,end in ends.items():
   matches=[c for c in clips if c['id']==cid]
@@ -66,8 +56,8 @@ def hold(a,cfg):
  for key in plan['keys']:
   if key not in st.videos or st.videos[key]['brief_id']!=a.brief:raise RuntimeError('Hold scope mismatch')
  if a.dry_run:save(out/'plan.json',plan);print('DRY-RUN hold',len(plan['keys']),'owned videos; preserve demo, raw files and old share for audit');return
- from sync_skill import assert_local
- assert_local(Path(__file__).resolve().parent.parent)
+ from sync_skill import assert_current
+ assert_current(Path(__file__).resolve().parent.parent)
  if read(out/'plan.json')!=plan:raise RuntimeError('Hold dry-run mismatch')
  receipt=out/'applied.json'
  if receipt.exists():
@@ -126,7 +116,7 @@ def repair(a,cfg):
  if expected!=[x for x in draft['clips'] if x['trackId']!='main']:raise RuntimeError('Protected tracks changed')
  issues=cut_checks(b,draft,v.get('voice'))
  if issues:raise RuntimeError('Repair gate '+str(issues))
- out=Path(a.run)/'task-bulk'/key/'source-repair';out.mkdir(exist_ok=True,parents=True);sig=td.digest(stable_media(draft));budgetfile=out/'budget.json'
+ out=Path(a.run)/'task-bulk'/key/'source-repair';out.mkdir(exist_ok=True);sig=td.digest(stable_media(draft));budgetfile=out/'budget.json'
  if a.dry_run:save(budgetfile,{'at':time.time(),'hash':sig,'plan':plan});print('DRY-RUN',key,'1 source-only native rerender; 0 TTS, timing/captions/packaging/audio preserved');return
  rec=read(budgetfile)
  if rec['hash']!=sig or rec['plan']!=plan or time.time()-rec['at']>3600:raise RuntimeError('Missing exact source repair dry-run')
@@ -200,11 +190,6 @@ def title_template_instance(template,params,cfg):
   before=replacement['from'];after=replacement['to']
   if not before or code.count(before)!=1:raise RuntimeError('Inspected title anchor no longer matches')
   code=code.replace(before,after)
- if rule.get('instance_transform'):
-  from task_caption_repair import fit_native_effect_instances
-  clip={'id':'template-instance','trackId':'effect','component':'RemotionClip','props':{'code':code,'params':out}}
-  transform={**rule['instance_transform'],'source_code_sha256':hashlib.sha256(code.encode()).hexdigest(),'allow_composition_adapter':True}
-  code=fit_native_effect_instances({'clips':[clip]},{clip['id']:transform})['clips'][0]['props']['code']
  return code,out
 
 def approved_copy_variants(b,key,plan,ref):
@@ -243,14 +228,9 @@ def budget(a,cfg):
  if not a.dry_run:raise RuntimeError('Budget requires --dry-run; no paid operations here')
  st=cb.State(a.run);b=next(x for x in cb.load_briefs(a.run) if x['brief_id']==a.brief)
  if demo_problem(b):raise RuntimeError(demo_problem(b))
- from production_diversity import plan_issues as diversity_plan_issues
- problems=diversity_plan_issues(b,cfg['products'][b['product_key']].get('clipo_product_id'))
- if problems:raise RuntimeError('；'.join(problems))
  sid=st.data['briefs'][a.brief]['script_id'];script=cb.api('GET','/video-scripts/'+sid);root=Path(a.run)/'task-bulk';root.mkdir(exist_ok=True)
- save(root/(a.brief+'-script.json'),script);save(root/(a.brief+'-library.json'),cb.list_segments(script['product_id']));save(root/'styles.json',pages('/resource/subtitle-style'));save(root/'styles-v2.json',pages('/resource/subtitle-style-v2'))
- from bgm_policy import rule_for,live_pool
- bgm_rule=rule_for(script['product_id'])
- music=live_pool(bgm_rule,cb.api,b)[0] if bgm_rule else read(Path(a.run)/'clipo/task-inventory/bgm.json');save(root/'music.json',music)
+ save(root/(a.brief+'-script.json'),script);save(root/(a.brief+'-library.json'),cb.list_segments(script['product_id']));save(root/'styles.json',pages('/resource/subtitle-style'))
+ music=read(Path(a.run)/'clipo/task-inventory/bgm.json');save(root/'music.json',music)
  ids=(cfg.get('batch_native_variants') or {}).get('upper_effect_ids') or []
  if len(ids)<3 or len(set(ids))!=len(ids):raise RuntimeError('At least three distinct current inspected title templates required')
  save(root/'fonts.json',read(Path(a.run)/'clipo/task-inventory/fonts.json'))
@@ -261,10 +241,8 @@ def budget(a,cfg):
  if n!=b['quantity']-1:raise RuntimeError('Only remaining quota after one approved demo')
  offset=max([int(k.rsplit('-V',1)[1]) for k in st.videos if k.startswith(a.brief+'-V')],default=1)
  keys=[a.brief+f'-V{i:02d}' for i in range(offset+1,offset+n+1)]
- from caliber_voices import policy as caliber_policy
- caliber_rule=caliber_policy(script['product_id'])
- save(root/(a.brief+'-budget.json'),{'at':time.time(),'keys':keys,'quantity':n,'whole_tts':n,'speed':(1.2 if caliber_rule and not b.get('caliber_voice_fallback_reason') else 1.4),'authorization':b.get('demo_approval') or b.get('checked_batch_authorization'),'source':'full current tag libraries, no fixed real pool'})
- print('DRY-RUN',a.brief,'new videos',n,'whole TTS',n,'native voice/style/music choices',len(script['config']['tts']['voices']),len(script['config']['subtitle_style']['style_ids']),(len(music) if bgm_rule else len(script['config']['bgm']['props']['ids'])),flush=True)
+ save(root/(a.brief+'-budget.json'),{'at':time.time(),'keys':keys,'quantity':n,'whole_tts':n,'speed':1.4,'authorization':b.get('demo_approval') or b.get('checked_batch_authorization'),'source':'full current tag libraries, no fixed real pool'})
+ print('DRY-RUN',a.brief,'new videos',n,'whole TTS',n,'native voice/style/music choices',len(script['config']['tts']['voices']),len(script['config']['subtitle_style']['style_ids']),len(script['config']['bgm']['props']['ids']),flush=True)
 
 def allocate(a,cfg):
  """Register a visually reviewed whole-batch source plan; no paid calls or state fabrication."""
@@ -279,10 +257,10 @@ def allocate(a,cfg):
    if not ids:raise RuntimeError('Missing role allocation '+key+'/'+s['id'])
    for sid in ids:
     m=library[sid];path=td.urlparse(m['object_url']).path
-    ai_role=bool(s['visual_tags']) and all(t.startswith('AI-') for t in s['visual_tags'])
-    approved_ai=set((cfg.get('approved_ai_hook_ids') or {}).get(a.brief,[])) if s is b['segments'][0] else set(((cfg.get('approved_ai_segment_ids') or {}).get(a.brief,{}) or {}).get(s['id'],[]))
+    ai_role=s is b['segments'][0] and bool(s['visual_tags']) and all(t.startswith('AI-') for t in s['visual_tags'])
+    approved_ai=set((cfg.get('approved_ai_hook_ids') or {}).get(a.brief,[]))
     approved_hook=ai_role and m.get('ai_generated') and sid in approved_ai and not aigc_problem(b) and len(ids)==1
-    if (not approved_hook and (m.get('ai_generated') or m.get('review_result')!='pass')) or (not approved_hook and not set(m.get('tags',[]))&set(s['visual_tags'])) or path in used:raise RuntimeError('Invalid/duplicate source in allocation')
+    if (not approved_hook and (m.get('ai_generated') or m.get('review_result')!='pass')) or not set(m.get('tags',[]))&set(s['visual_tags']) or path in used:raise RuntimeError('Invalid/duplicate source in allocation')
     used.add(path)
     if '头发顺滑' in s['visual_tags']:
      if not groups.get(sid):raise RuntimeError('Hair footage lacks reviewed person/appearance grouping')
@@ -315,18 +293,6 @@ def copies(a,cfg):
  (out/(a.brief+'-实际文案.md')).write_text('\n\n'.join('### '+x['key']+'\n\n'+x['copy'] for x in rows))
  print(a.brief,'collected',len(rows),'unique actual copy',len({x['copy_hash'] for x in rows if x['copy']}),'prepared',sum(bool(x['actual_person_groups']) for x in rows),'actual groups',people,'report',str(out/(a.brief+'-实际文案.md')))
 
-def title_sound_plan(draft,catalog,palette,key):
- from quality_contract import upper_titles
- ids=palette.get('sound_ids') or [];note=palette.get('review_note');byid={r['id']:r for r in catalog}
- if len(set(ids))<3 or not note or any(s not in byid for s in ids):raise RuntimeError('Current reviewed title sound palette missing')
- fps=draft['composition']['fps'];end=draft['composition']['durationInFrames'];offset=int(key.rsplit('-V',1)[1])-1;plan=[]
- for i,clip in enumerate(upper_titles(draft)):
-  sid=ids[(offset+i)%len(ids)];length=min(16,math.floor(float(byid[sid]['duration'])*fps),end-clip['from'])
-  if length<1:raise RuntimeError('Title entry sound outside actual timeline')
-  plan.append({'role':'cta' if clip['id'].split('-')[0]==str(palette.get('cta_segment_id','6')) else 'title_entry','sound_id':sid,'from':clip['from'],'startFrom':0,'durationInFrames':length,'volume':.10,'review_note':note+'; actual title '+clip['id']})
- if not plan:raise RuntimeError('No actual upper titles for event plan')
- return plan
-
 def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None):
  td.cb=api_module;cb.CFG=api_module.CFG;cb.BASE=api_module.BASE;cfg=api_module.CFG;root=st.path.parent.parent;assets=root/'task-bulk';plan=read(assets/(b['brief_id']+'-budget.json'))
  validate_budget(repair_budget or plan,key,time.time())
@@ -355,22 +321,14 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  if issues:raise RuntimeError('Actual rewrite rejected before whole TTS '+str(issues))
  opening=(cfg.get('task_semantic_openings') or {}).get(b['brief_id'],{})
  if opening and (not any(t in got[0] for t in opening.get('required_any',[])) or any(t in got[0] for t in opening.get('forbid',[]))):raise RuntimeError('Opening copy does not match the inspected hook footage')
- intro=td.original_opening(cfg,b,key,30)
- if intro and td.norm(got[0])!=td.norm(b['segments'][0]['text']):raise RuntimeError('Original dialogue cannot be rewritten for batch')
- spoken=''.join(got[1:] if intro else got)
+ spoken=''.join(got)
  fingerprint=lambda texts:td.norm(''.join(texts)).casefold()
  for other,item in st.videos.items():
   if other!=key and item.get('brief_id')==b['brief_id'] and not item.get('customer_rework_required') and item.get('texts') and fingerprint(item['texts'])==fingerprint(got):raise RuntimeError('Duplicate batch copy before whole TTS: '+other)
  allocation=read(assets/(b['brief_id']+'-source-allocation.json'))
  if allocation['budget_at']!=plan['at'] or key not in allocation['plan']['videos']:raise RuntimeError('整组人物/造型与源频次分配尚未实际复核；禁止无分配直接随机生产')
  cfg={**cfg,'source_highlight_windows':{**cfg.get('source_highlight_windows',{}),**allocation['plan'].get('source_windows',{})}}
- from caliber_voices import native_choice
- choice=native_choice(script,cfg['products'][b['product_key']]['clipo_product_id'],key,b)
- voice,speed=choice if choice else (script['config']['tts']['voices'][i%len(script['config']['tts']['voices'])],float(script['config']['tts'].get('speech_rate',1.4)))
- banned=cfg.get('customer_voice_exclusions') or {}
- if voice['voice_type'] in banned.get('voice_types',[]):raise RuntimeError('User banned this bulk narrator')
- v['voice_synthesis_parameters']={'voice_type':voice['voice_type'],'speed_ratio':speed,'evidence':str(work/'tts-intent.json')}
- body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=work/'tts.json';intent=work/'tts-intent.json'
+ voice=script['config']['tts']['voices'][i%len(script['config']['tts']['voices'])];body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':1.4},'force':False};receipt=work/'tts.json';intent=work/'tts-intent.json'
  if receipt.exists():
   if read(intent)!=body:raise RuntimeError('Bulk TTS cached input changed')
   tts=read(receipt)
@@ -387,27 +345,18 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
   tok=api_module.api('POST','/storage/upload-tokens',{'filename':key+'-continuous.wav','content_type':'audio/wav','content_length':wav.stat().st_size,'purpose':'material'},tries=1);req=urllib.request.Request(tok['upload_url'],data=wav.read_bytes(),method='PUT',headers=dict(tok.get('headers') or {},**{'Content-Type':'audio/wav'}));urllib.request.urlopen(req,timeout=120).read();save(assetfile,{'object_key':tok['object_key'],'gain_db':gain,'source_peak':peak})
  asset=read(assetfile);tts=copy.deepcopy(tts);tts['audio_url']=api_module.api('POST','/storage/download-tokens',{'object_key':asset['object_key']})['download_url']
  rows=copy.deepcopy(b)
- for s,text in zip(rows['segments'],got):
-  s['text']=text;s['caption_chunks']=[z.strip() for z in td.re.split('[，。！？、；：,.!?;:]',text) if z.strip()]
-  if any(len(td.norm(z))<3 for z in s['caption_chunks']):s.pop('caption_chunks',None)
+ for s,text in zip(rows['segments'],got):s['text']=text;s.pop('caption_chunks',None)
  draft,evidence=td.build(rows,{**cut,'draft':d},tts,script,library,cfg,key,allocation=allocation['plan']['videos'][key]['segments'],authorization_brief=b)
- styles=read(assets/('styles-v2.json' if script['config']['subtitle_style'].get('version')=='v2' else 'styles.json'));styleid=script['config']['subtitle_style']['style_ids'][i%len(script['config']['subtitle_style']['style_ids'])];style=next(x for x in styles if x['id']==styleid)
+ styles=read(assets/'styles.json');styleid=script['config']['subtitle_style']['style_ids'][i%len(script['config']['subtitle_style']['style_ids'])];style=next(x for x in styles if x['id']==styleid)
  fieldmap={'alignType':'align_type','backgroundColor':'background_color','strokeColor':'stroke_color','strokeWidth':'stroke_width','textColor':'text_color','textShadow':'text_shadow','bold':'bold','italic':'italic','underline':'underline'}
  for x in draft['clips']:
   if x['trackId']=='overlay':
    highlighted=next((rule['color'] for rule in (cfg.get('caption_highlights') or {}).get('rules',[]) if any(term in x['props']['text'] for term in rule['terms'])),None)
-   if script['config']['subtitle_style'].get('version')=='v2':x['props']['style']=copy.deepcopy(style['style'])
-   else:x['props'].update({dst:style.get(src) for src,dst in fieldmap.items()})
+   x['props'].update({dst:style.get(src) for src,dst in fieldmap.items()})
    if highlighted:
     if style.get('textColor')=='#000000':highlighted='#8F5700' if highlighted=='#FFD36A' else '#944868'
     x['props']['text_color']=highlighted
- from bgm_policy import rule_for,live_pool
- bgm_rule=rule_for(cfg['products'][b['product_key']]['clipo_product_id'])
- if bgm_rule:
-  current_music,_=live_pool(bgm_rule,api_module.api,b);music=current_music[i%len(current_music)]
- else:
-  musicid=script['config']['bgm']['props']['ids'][i%len(script['config']['bgm']['props']['ids'])];music=next(x for x in read(assets/'music.json') if x['id']==musicid)
- musicid=music['id']
+ musicid=script['config']['bgm']['props']['ids'][i%len(script['config']['bgm']['props']['ids'])];music=next(x for x in read(assets/'music.json') if x['id']==musicid)
  for x in draft['clips']:
   if x['trackId']=='audio':x['props']['src']=music['url']
  fonts=read(assets/'fonts.json');fontids=script['config']['subtitle_style'].get('font_ids') or []
@@ -415,23 +364,17 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  fontid=fontids[i%len(fontids)];font=next(z for z in fonts if z['id']==fontid)
  for x in draft['clips']:
   if x['trackId']!='overlay':continue
-  if script['config']['subtitle_style'].get('version')=='v2':
-   x['component']='SubtitleV2Clip';x['props'].update(font_family=font['name'],font_url=font['url'],font_size=36,style=copy.deepcopy(style['style']));x['props'].pop('text_color',None);continue
   text=x['props']['text'];p={'text':text,'font_family':font['name'],'font_url':font['url'],'font_size':36,'top':78,'from_bottom':None,'padding_x':None}
   p.update({dst:style.get(src) for src,dst in fieldmap.items()})
   for rule in (cfg.get('caption_highlights') or {}).get('rules',[]):
    if any(term in text for term in rule['terms']):p['text_color']=('#8F5700' if rule['color']=='#FFD36A' else '#944868') if p.get('text_color')=='#000000' else rule['color'];break
   x['component']='SubtitleClip';x['props']=p
- if ref and not intro:
+ if ref:
   from task_caption_repair import reflow
   draft=reflow(draft,tts,got,cfg,chunks=read(ref['path'])['videos'][key].get('caption_chunks'))
  effects=read(assets/'effects.json');fxrows=[(j,s) for j,s in enumerate(script['segments']) if s.get('effect')];chosen_titles=random_title_templates(effects,key,len(fxrows));draft['clips']=[x for x in draft['clips'] if x['trackId']!='effect']
- instances={}
  for j,(segment_index,s) in enumerate(fxrows):
-  template=chosen_titles[j];code,params=title_template_instance(template,s['effect']['params'],cfg);td.validate_code(code);start,end=evidence['segment_frames'][segment_index:segment_index+2];cid=s['id']+'-x0';draft['clips'].append({'id':cid,'trackId':'effect','from':start,'durationInFrames':min(end-start,66),'component':'RemotionClip','props':{'code':code,'params':params,'x':0.0,'y':0.0,'scale':1.0}})
-  instances[cid]={'template_id':template['id'],'source_code_sha256':hashlib.sha256(template['code'].encode()).hexdigest(),'applied_code_sha256':hashlib.sha256(code.encode()).hexdigest(),'visual_review_note':'Current template preview/source reviewed; task-owned complete-layer adapter preserves components. New rendered scene clearance still requires actual frame review.'}
- v['flower_template_instances']=instances
- evidence['flower_template_instances']=instances
+  template=chosen_titles[j];code,params=title_template_instance(template,s['effect']['params'],cfg);td.validate_code(code);start,end=evidence['segment_frames'][segment_index:segment_index+2];draft['clips'].append({'id':s['id']+'-x0','trackId':'effect','from':start,'durationInFrames':min(end-start,66),'component':'RemotionClip','props':{'code':code,'params':params,'x':0,'y':0,'scale':1}})
  visuals=(cfg.get('continuous_batch_visuals') or {}).get(key)
  if visuals:
   draft=continuous_source_framing(draft,evidence,visuals)
@@ -458,13 +401,11 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  from common import voiced
  prod=cfg['products'][b['product_key']];issues=[m for t in got for level,m in lint_text(t,cfg,prod) if level=='error']+[m for level,m in lint_script(got,voiced(b['segments']),b,cfg,prod) if level=='error']
  if issues:raise RuntimeError('Approved copy invalid '+str(issues))
- if cfg.get('task_bulk_title_sound_palette'):
-  v['sound_effect_plan']=title_sound_plan(draft,read(root/'clipo/task-inventory/sfx.json'),cfg['task_bulk_title_sound_palette'],key)
  v.update(voice=voice['voice_type'],texts=got,copy_issues=[],voice_cmd=False,duration_s=draft['composition']['durationInFrames']/draft['composition']['fps'],native_variant={'subtitle_style_id':styleid,'font_id':fontid,'font_family':font['name'],'bgm_id':musicid,'upper_templates':[x['id'] for x in chosen_titles],'voice_gain_db':asset['gain_db']})
  save(work/'prepared.json',{'draft':draft,'evidence':evidence,'variant':v['native_variant'],'voice':v['voice']})
  if repair_revision:v['task_bulk_prepared_path']=str((work/'prepared.json').resolve())
  return draft
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('cmd',choices=['budget','refresh','resume','repair','repair_batch','hold','allocate','copies','inspect']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--quantity',type=int,default=9);p.add_argument('--plan');p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';globals()[a.cmd](a,cfg)
+ p=argparse.ArgumentParser();p.add_argument('cmd',choices=['budget','refresh','resume','repair','repair_batch','hold','allocate','copies']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--quantity',type=int,default=9);p.add_argument('--plan');p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';globals()[a.cmd](a,cfg)
 if __name__=='__main__':main()

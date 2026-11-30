@@ -2,7 +2,7 @@
 """
 [INPUT]: 依赖 common 的品牌事实、已审文案、卡审库与句长工具。
 [OUTPUT]: 提供底稿与平台改写的合规检查；产品配了 review_blocks 时按卡审库拦文案（high 报错，mid/low 提醒）；
-          正面干净、干爽与时间顺序不算负面或极限词；Cyber核对单品/CP范围与分段专属标签；开头切片可复用。
+          正面干净、干爽与时间顺序不算负面或极限词；开头切片可复用，不要求素材数量匹配交付条数。
 [POS]: scripts 的机械文案门禁；clipo_batch 与断点恢复共用，不改输入文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 
@@ -27,7 +27,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import seg_alts, voiced, day_briefs, display_len, out_name, load_config, load_gold, normalize_copy, split_clauses, visible_len, review_blocks
-from cyber_scope import lint_segments as lint_cyber_segments, lint_scope as lint_cyber_scope
 
 PRICE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*元|拍[一二三四五六七八九十\d]+发[一二三四五六七八九十\d]+|\d+\s*[gG克]")
 
@@ -36,9 +35,6 @@ def lint_text(text, cfg, product):
     """Issues for one line of copy: [(level, message)]."""
     issues = []
     bw = cfg["banned_words"]
-    for phrase in product.get("cta_forbidden_phrases", []):
-        if phrase in text:
-            issues.append(("error", f"CTA引导目标不符：不使用「{phrase}」"))
     scrubbed = text
     for ok in bw.get("allow_exceptions", []):
         scrubbed = scrubbed.replace(ok, "")
@@ -110,7 +106,7 @@ def lint_visual_plan(segs, product):
     """User 11-19/11-20: the footage is planned while writing, not left to the platform. Every voiced segment pins
     `visual_tags` (or a pool / visual_query); a line naming the product shows the bottle (intro_footage), so the
     product name and an ingredient do not share one line; an ingredient line shows texture."""
-    out = lint_cyber_segments(segs, product)
+    out = []
     names = product.get("name_aliases") or [product.get("full_name", "")]
     terms = product.get("ingredient_terms") or []
     look = set(product.get("intro_footage") or ["产品外观"])
@@ -140,7 +136,6 @@ def lint_brief(brief, cfg):
     segs = brief.get("segments") or []
     if not segs:
         return [("error", "还没有写分段")]
-    issues += lint_cyber_scope(brief, product)
     issues += lint_silent(segs)
     segs = voiced(segs)
     texts = [seg_text(s) for s in segs]

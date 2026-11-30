@@ -2,18 +2,6 @@
 
 本文件收成片返工、任务级直接交付及进度沟通规则。主流程见 ../SKILL.md。每条写命令先 `--dry-run` 报数。真正执行前先备份，执行后回读，旧链接不删除。
 
-## CTA箭头复用标准分类
-
-用户2026-11-29要求：CTA箭头只直接复用现有“戳链接-箭头”“戳直播间头像-箭头”“戳小黄车-箭头”三类。按该SKU确认的引导目标选对应分类，不把戳链接和戳直播间混用。
-
-从标准分类已有资源里选样式；位置、方向、大小、时长和避让字幕在具体脚本配置。需要限定款式时在任务内选现有ID，不给公共资源新增日期/品牌/批次临时分类，不用相同文件重复登记贴纸，不每次上传或新建箭头。
-
-`cta_categories.py` 在公共API写入口拦截非标准箭头分类和重复登记箭头；其他装饰贴图分类不受影响。`sticker_category_cleanup.py plan/apply --out <核对目录>`只用于用户明确要求的四类历史清理：先备份、修正产品提示词及脚本引用，再归回标准分类；保留所有贴纸ID与原文件、不渲染成片。
-
-产品的 `cta_target` / `cta_required` / `cta_sticker_category` 必须对应同一入口，`cta_forbidden_phrases`拦住改写串入口。青少年统一戳链接；商品卡仅保留在排期原店铺名称作为识别输入。
-
-用户明确批准SKU引导目标后，`sku_cta_sync.py plan/apply --out <目录>`以该目录的 `platform-before.json`（已核对目标、产品引用和当前提示词备份）生成精确差异、逐产品写入并回读生成/改写/视频审核提示词，同时更新本地CTA字段。只调整CTA，不改音色、BGM、坐标或产品事实，不生成或重渲染视频。提示词更新作用于之后的新建脚本，不自动重建既有脚本或成片。
-
 | 场景 | 命令 |
 |---|---|
 | 已分享分组质量复核（无原state） | `group_quality_rework.py inventory / snapshot / media / resources / pool / graphics`；本次清扬30条按 `group_rework_apply.py plan → apply --stage pilot --dry-run → apply → status / review / media`，实际看图后 `accept`，余量 `--stage rest`；`finish`回读原分组和每条当前输出。助手不能替用户审批新脚本/新AI。 |
@@ -42,7 +30,7 @@
 
 ## 先做demo、稍后客户检查
 
-用户明确委托先选素材/钩子并制作demo、稍后再检查时，按原话在brief的`demo_production_authorization`保存`mode: demo_only_before_review`、`by: 用户`、`quantity: 1`、当前文案指纹与AI标签、`review_pending: true`。brief仍为draft，不填写脚本/AI素材/demo通过。此许可只让每组首条demo进入制作；差异计划只核当前V01，量产时仍核全配额。已观察的剧情原声可用任务demo_original_openings绑定源ID、证据SHA、明确字幕区间；正文单独整篇TTS，从原声结束后接入，不重配人物口型。原生成任务已存在后仍由demo人审拦住续产，新增或改稿使指纹失效。单条AI试样用任务`preview_ai_hook_ids`绑定，不能冒充人审批准池或扩为量产5条。原生剪辑先停在`demo_prepare_pending`，整篇配音与时间轴准备好才渲染；分享标为待客户检查。
+用户明确委托先选素材/钩子并制作demo、稍后再检查时，按原话在brief的`demo_production_authorization`保存`mode: demo_only_before_review`、`by: 用户`、`quantity: 1`、当前文案指纹与AI标签、`review_pending: true`。brief仍为draft，不填写脚本/AI素材/demo通过。此许可只让每组首条demo进入制作；原生成任务已存在后仍由demo人审拦住续产，新增或改稿使指纹失效。单条AI试样用任务`preview_ai_hook_ids`绑定，不能冒充人审批准池或扩为量产5条。原生剪辑先停在`demo_prepare_pending`，整篇配音与时间轴准备好才渲染；分享标为待客户检查。
 
 导出这类demo时，用`preview_delivery.py plan --config ... --run ... --out <收据目录>`生成精确清单，再以`delivery_share.py share --plan <收据目录>/preview-plan.json --out <收据目录>`先dry-run后分享；最后`preview_delivery.py finish ... --download-to <目录>`核当前输出、登记分享并下载。`progress.py`分列“demo待客户检查”，不要求追加QC或自动补齐量产。
 
@@ -66,12 +54,3 @@
 用户要求Clipo内统一品牌入口时，delivery_share consolidate --dry-run / consolidate复用指定已有group_id，source_group_ids逐个现读，name为总入口；保留日期brief标题及旧独立分享，不用本地文件夹冒充。
 
 在有效check_then_bulk委托下，已实际检查的单条平台误报可用delegated_review_resolution记录独立Agent结论；必须逐条绑定当前媒体、原驳回和真实证据，技术/视觉先通过。不得改AI结果或伪装用户看过，不因模板随机就豁免真实遮挡/断词/音画问题。
-
-同一单条demo正文需要AI动作时，用preview_ai_segment_ids按brief/段绑定单个源和实看证据SHA；仅当前V01许可有效，不授权后续量产。
-
-
-## 整批文案和配音重做
-
-用户明确退回一组的文案、朗读节奏和断句时，用`task_batch_revoice.py --config ... --run ... --plan ... --dry-run`报精确整篇TTS/同cut渲染条数，再去掉dry-run执行。计划绑定整组现有key/cut/render/output和用户原话，每条包含完整标点的整篇文本、无句末标点的完整caption_chunks、实际音色与统一speech_rate、保留的钩子。配音保留句间标点，不能把“字幕不带标点”扩成TTS删标点；不以变速片段拼出朗读。首次TTS意图和回执分开保存，拒绝不确定请求的重复付费；新词轴决定原速镜头和字幕，保留原生字体、花字、BGM与CTA，花字音效跟实际新起点。旧分享从当前合集撤下但保留独立链接，新版完成后只换该组入口，不伪造人审或QC通过。
-
-已撤下旧分享的整批重做，可在delivery_share pack计划给existing_group_id及existing_group_name，把新版十条直接收进该已有总组；不创建第二个组，并回读成员。

@@ -26,18 +26,14 @@ def valid(v):
 def main():
  p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--plan',required=True);p.add_argument('--dry-run',action='store_true');a=p.parse_args()
  import clipo_batch as cb
- from common import load_config,approval_problem,demo_problem,copy_hash
+ from common import load_config
  from checked_batch_authorization import permits_checked_batch
  cb.CFG=load_config(a.config);st=cb.State(a.run);briefs={b['brief_id']:b for b in cb.load_briefs(a.run)};rows=json.loads(Path(a.plan).read_text())
  if not isinstance(rows,list) or not rows or len({x['key'] for x in rows})!=len(rows):raise RuntimeError('Unique exact resolution list required')
  checked=[]
  for row in rows:
   key=row['key'];v=st.videos[key];b=briefs[v['brief_id']];auth=b.get('checked_batch_authorization') or {};path=Path(row['report']);d=json.loads(path.read_text())
-  normal=b.get('delegated_quality_review_authorization') or {}
-  expected_keys=[b['brief_id']+f'-V{i:02d}' for i in range(1,b['quantity']+1)]
-  approved_delegate=(normal.get('by')=='用户' and bool(normal.get('instruction')) and normal.get('copy_hash')==copy_hash(b) and normal.get('exact_video_keys')==expected_keys and key in expected_keys and not approval_problem(b) and not demo_problem(b) and d['delegated_user_instruction']==normal['instruction'])
-  conditional=permits_checked_batch(b) and key in auth.get('exact_video_keys',[]) and d['delegated_user_instruction']==auth['instruction']
-  if not (conditional or approved_delegate) or d['key']!=key:raise RuntimeError('No matching current delegated batch inspection authorization')
+  if not permits_checked_batch(b) or key not in auth.get('exact_video_keys',[]) or d['key']!=key or d['delegated_user_instruction']!=auth['instruction']:raise RuntimeError('No matching current delegated batch inspection authorization')
   ref={'path':str(path.resolve()),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()};candidate=dict(v,delegated_quality_resolution=ref)
   if not valid(candidate):raise RuntimeError('Incomplete, changed or unreviewed false-positive evidence '+key)
   checked.append((key,ref))

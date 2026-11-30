@@ -116,18 +116,5 @@
     "通用手洗"
   ],
   "concern_word": "衣物",
-  "_concern_note": "任务卡和 lint 里「头发状态」换成「衣物状态」（洗衣品类）",
-  "cta_target": "product_link",
-  "cta_sticker_category": "戳链接-箭头",
-  "cta_forbidden_phrases": [
-    "戳小黄车",
-    "点击小黄车",
-    "戳商品卡",
-    "点击商品卡",
-    "戳直播间",
-    "进直播间",
-    "进入直播间",
-    "点击头像",
-    "戳头像"
-  ]
+  "_concern_note": "任务卡和 lint 里「头发状态」换成「衣物状态」（洗衣品类）"
 }

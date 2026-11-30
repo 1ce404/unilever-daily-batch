@@ -1,4 +1,0 @@
-# Media analysis, native voice finishing and glyph/line-width checks.
-# Python 3.9+; pip selects compatible wheels for the interpreter.
-numpy>=1.24,<3
-Pillow>=10,<12

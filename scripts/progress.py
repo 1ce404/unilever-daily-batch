@@ -231,8 +231,8 @@ def day_progress(cfg, run, only=None):
             "reasons": dict(reasons.most_common()),
             "details": ([{"video": "文案", "why": m} for m in lint_msgs] +
                         ([{"video":"生成任务","why":str(job.get("last_error") or job.get("error"))}] if job.get("last_error") or job.get("error") else []) +
-                        [{"video": k, "why": v.get("last_error") or why_not(v)} for k, v in sorted(vids.items())
-                         if video_bucket(v) in ("rejected", "failed") or v.get("last_error")]) if only else [],
+                        [{"video": k, "why": why_not(v)} for k, v in sorted(vids.items())
+                         if video_bucket(v) in ("rejected", "failed")]) if only else [],
             "share": (shares.get(bid) or {}).get("id") and cb.share_url(shares[bid]["id"]) if bid in shares else None,
         })
     alive, log_age = poll_alive(run, cfg)

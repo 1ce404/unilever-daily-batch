@@ -74,13 +74,7 @@ def share(cfg, args):
         raise RuntimeError('已有收据属于另一交付分组，拒绝覆盖')
     backup(root, 'share-plan', plan)
     if not receipt['group']:
-        if plan.get('existing_group_id'):
-            group = cb.api('GET', '/video-share-groups/' + plan['existing_group_id'])
-            if group.get('id') != plan['existing_group_id'] or group.get('name') != plan['group_name']:
-                raise RuntimeError('Existing master group identity changed')
-            save(root / 'existing-master-before.json', group)
-        else:
-            group = cb.api('POST', '/video-share-groups', {'name': plan['group_name']})
+        group = cb.api('POST', '/video-share-groups', {'name': plan['group_name']})
         receipt['group'] = {'id': group['id'], 'name': plan['group_name']}
         save(receipt_path, receipt)
     group_id = receipt['group']['id']
@@ -357,12 +351,6 @@ def pack(cfg, args):
                'videos': [batch_video({'script_id': entry['script_id'], 'product_id': pid,
                                        **({'content_review': plan['content_review']} if 'content_review' in plan else {})}, entry)
                           for entry in entries]}
-    gid = plan.get('existing_group_id')
-    if gid:
-        group = cb.api('GET', '/video-share-groups/' + gid)
-        if group.get('id') != gid or group.get('name') != plan.get('existing_group_name'):
-            raise RuntimeError('Existing master group identity changed')
-        payload['group_id'] = gid
     print('仅新建或复用一个十条新版分享；不创建分组，不删除旧链接', flush=True)
     if args.dry_run:
         return
@@ -381,11 +369,6 @@ def pack(cfg, args):
     journal.update(verified=True, url=cb.share_url(created['id']),
                    content_review=plan.get('content_review') or {'mode': 'platform'})
     save_journal(path, journal)
-    if gid:
-        group = cb.api('GET', '/video-share-groups/' + gid)
-        if group.get('name') != plan['existing_group_name'] or created['id'] not in {x['id'] for x in group['shares']}:
-            raise RuntimeError('New pack not present in specified existing master')
-        save(root / 'pack-group-readback.json', group)
     print('DELIVERY_LINK', journal['url'], '视频数', len(current['videos']), flush=True)
 
 

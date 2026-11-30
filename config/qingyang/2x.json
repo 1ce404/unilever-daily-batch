@@ -187,18 +187,5 @@
     "本用户的清扬人物方案如新增尚未确认的女性角色，先确认形象；已有已审女性角色沿用授权。人物要求只约束画面，不决定配音；音色沿用产品的平台提示词。",
     "人物参考被厂商拒绝时，改用完全原创的文字人物方案重新生成。重试、逐条绑定与用户自行检查按references/aigc-production.md执行。"
   ],
-  "_aigc_notes_note": "用户 11-24 瘦身：只管 AIGC 画面的规则从 rules 移到这里，写稿任务卡不再打印；生成计划时对照这里和 references/aigc-standards.md",
-  "cta_target": "live_room",
-  "cta_sticker_category": "戳直播间头像-箭头",
-  "cta_forbidden_phrases": [
-    "戳小黄车",
-    "点击小黄车",
-    "戳商品卡",
-    "点击商品卡",
-    "戳链接",
-    "戳下方链接",
-    "点下方链接",
-    "点击链接",
-    "点击下方链接"
-  ]
+  "_aigc_notes_note": "用户 11-24 瘦身：只管 AIGC 画面的规则从 rules 移到这里，写稿任务卡不再打印；生成计划时对照这里和 references/aigc-standards.md"
 }

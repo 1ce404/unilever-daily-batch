@@ -97,18 +97,5 @@
   "ingredient_footage": [
     "产品质地"
   ],
-  "_ingredient_note": "用户 11-10：口播提到成分 / 技术（如 SCA）的那句配质地画面；brief 没指定 visual_tags 时自动按这个配",
-  "cta_target": "live_room",
-  "cta_sticker_category": "戳直播间头像-箭头",
-  "cta_forbidden_phrases": [
-    "戳小黄车",
-    "点击小黄车",
-    "戳商品卡",
-    "点击商品卡",
-    "戳链接",
-    "戳下方链接",
-    "点下方链接",
-    "点击链接",
-    "点击下方链接"
-  ]
+  "_ingredient_note": "用户 11-10：口播提到成分 / 技术（如 SCA）的那句配质地画面；brief 没指定 visual_tags 时自动按这个配"
 }
