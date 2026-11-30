@@ -282,7 +282,7 @@ def allocate(a,cfg):
     ai_role=s is b['segments'][0] and bool(s['visual_tags']) and all(t.startswith('AI-') for t in s['visual_tags'])
     approved_ai=set((cfg.get('approved_ai_hook_ids') or {}).get(a.brief,[]))
     approved_hook=ai_role and m.get('ai_generated') and sid in approved_ai and not aigc_problem(b) and len(ids)==1
-    if (not approved_hook and (m.get('ai_generated') or m.get('review_result')!='pass')) or not set(m.get('tags',[]))&set(s['visual_tags']) or path in used:raise RuntimeError('Invalid/duplicate source in allocation')
+    if (not approved_hook and (m.get('ai_generated') or m.get('review_result')!='pass')) or (not approved_hook and not set(m.get('tags',[]))&set(s['visual_tags'])) or path in used:raise RuntimeError('Invalid/duplicate source in allocation')
     used.add(path)
     if '头发顺滑' in s['visual_tags']:
      if not groups.get(sid):raise RuntimeError('Hair footage lacks reviewed person/appearance grouping')
@@ -343,7 +343,9 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  if issues:raise RuntimeError('Actual rewrite rejected before whole TTS '+str(issues))
  opening=(cfg.get('task_semantic_openings') or {}).get(b['brief_id'],{})
  if opening and (not any(t in got[0] for t in opening.get('required_any',[])) or any(t in got[0] for t in opening.get('forbid',[]))):raise RuntimeError('Opening copy does not match the inspected hook footage')
- spoken=''.join(got)
+ intro=td.original_opening(cfg,b,key,30)
+ if intro and td.norm(got[0])!=td.norm(b['segments'][0]['text']):raise RuntimeError('Original dialogue cannot be rewritten for batch')
+ spoken=''.join(got[1:] if intro else got)
  fingerprint=lambda texts:td.norm(''.join(texts)).casefold()
  for other,item in st.videos.items():
   if other!=key and item.get('brief_id')==b['brief_id'] and not item.get('customer_rework_required') and item.get('texts') and fingerprint(item['texts'])==fingerprint(got):raise RuntimeError('Duplicate batch copy before whole TTS: '+other)
@@ -373,7 +375,9 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
   tok=api_module.api('POST','/storage/upload-tokens',{'filename':key+'-continuous.wav','content_type':'audio/wav','content_length':wav.stat().st_size,'purpose':'material'},tries=1);req=urllib.request.Request(tok['upload_url'],data=wav.read_bytes(),method='PUT',headers=dict(tok.get('headers') or {},**{'Content-Type':'audio/wav'}));urllib.request.urlopen(req,timeout=120).read();save(assetfile,{'object_key':tok['object_key'],'gain_db':gain,'source_peak':peak})
  asset=read(assetfile);tts=copy.deepcopy(tts);tts['audio_url']=api_module.api('POST','/storage/download-tokens',{'object_key':asset['object_key']})['download_url']
  rows=copy.deepcopy(b)
- for s,text in zip(rows['segments'],got):s['text']=text;s.pop('caption_chunks',None)
+ for s,text in zip(rows['segments'],got):
+  s['text']=text;s['caption_chunks']=[z.strip() for z in td.re.split('[，。！？、；：,.!?;:]',text) if z.strip()]
+  if any(len(td.norm(z))<3 for z in s['caption_chunks']):s.pop('caption_chunks',None)
  draft,evidence=td.build(rows,{**cut,'draft':d},tts,script,library,cfg,key,allocation=allocation['plan']['videos'][key]['segments'],authorization_brief=b)
  styles=read(assets/('styles-v2.json' if script['config']['subtitle_style'].get('version')=='v2' else 'styles.json'));styleid=script['config']['subtitle_style']['style_ids'][i%len(script['config']['subtitle_style']['style_ids'])];style=next(x for x in styles if x['id']==styleid)
  fieldmap={'alignType':'align_type','backgroundColor':'background_color','strokeColor':'stroke_color','strokeWidth':'stroke_width','textColor':'text_color','textShadow':'text_shadow','bold':'bold','italic':'italic','underline':'underline'}
@@ -400,13 +404,13 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  for x in draft['clips']:
   if x['trackId']!='overlay':continue
   if script['config']['subtitle_style'].get('version')=='v2':
-   x['component']='SubtitleV2Clip';x['props'].update(font_family=font['name'],font_url=font['url'],font_size=36,style=copy.deepcopy(style['style']));continue
+   x['component']='SubtitleV2Clip';x['props'].update(font_family=font['name'],font_url=font['url'],font_size=36,style=copy.deepcopy(style['style']));x['props'].pop('text_color',None);continue
   text=x['props']['text'];p={'text':text,'font_family':font['name'],'font_url':font['url'],'font_size':36,'top':78,'from_bottom':None,'padding_x':None}
   p.update({dst:style.get(src) for src,dst in fieldmap.items()})
   for rule in (cfg.get('caption_highlights') or {}).get('rules',[]):
    if any(term in text for term in rule['terms']):p['text_color']=('#8F5700' if rule['color']=='#FFD36A' else '#944868') if p.get('text_color')=='#000000' else rule['color'];break
   x['component']='SubtitleClip';x['props']=p
- if ref:
+ if ref and not intro:
   from task_caption_repair import reflow
   draft=reflow(draft,tts,got,cfg,chunks=read(ref['path'])['videos'][key].get('caption_chunks'))
  effects=read(assets/'effects.json');fxrows=[(j,s) for j,s in enumerate(script['segments']) if s.get('effect')];chosen_titles=random_title_templates(effects,key,len(fxrows));draft['clips']=[x for x in draft['clips'] if x['trackId']!='effect']

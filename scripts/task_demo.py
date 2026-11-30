@@ -63,7 +63,8 @@ def timing(tts,rows,fps,protected_terms=None):
   if row.get('caption_chunks') and hint!=stop:raise RuntimeError('Caption plan differs from approved copy')
   preferred.append(stop);pos=stop
  cues=[]
- for c in native_cues(tts,[r['text'] for r in rows],fps,terms=protected_terms or terms_for(),preferred=preferred):
+ explicit=[part for row in rows for part in row.get('caption_chunks',[])] if all(row.get('caption_chunks') for row in rows) else None
+ for c in native_cues(tts,[r['text'] for r in rows],fps,terms=protected_terms or terms_for(),chunks=explicit,preferred=preferred):
   segment=next(sid for start,sid in reversed(starts) if start<=c['char_start'])
   cues.append(dict(text=c['text'],start=c['from'],end=c['from']+c['durationInFrames'],segment=segment))
  total=math.ceil(tts['audio']['duration_ms']*fps/1000);bounds[0]=0;bounds.append(total)
@@ -95,11 +96,16 @@ def original_opening(cfg, brief, key, fps):
     if not rule:
         return None
     from demo_authorization import permits_preview, preview_ai_ids
-    if not permits_preview(brief):
-        raise RuntimeError('Original dialogue opening requires current demo permission')
+    from common import approval_problem,demo_problem,aigc_problem
+    from checked_batch_authorization import permits_checked_batch
+    bulk=(key.startswith(brief['brief_id']+'-V') and key.rsplit('-V',1)[1].isdigit() and 2<=int(key.rsplit('-V',1)[1])<=brief.get('quantity',0) and not approval_problem(brief) and not demo_problem(brief) and not aigc_problem(brief))
+    approved_demo=(key==brief['brief_id']+'-V01' and not approval_problem(brief) and not demo_problem(brief) and not aigc_problem(brief))
+    if not (permits_preview(brief) or bulk or approved_demo):
+        raise RuntimeError('Original dialogue opening requires current demo or bounded approved batch permission')
     evidence = Path(rule['evidence_path'])
     frames = rule['durationInFrames']
-    if (rule['segment_id'] not in preview_ai_ids(brief, cfg, key)
+    allowed_ids=set((cfg.get('approved_ai_hook_ids') or {}).get(brief['brief_id'],[])) if (bulk or approved_demo) else set(preview_ai_ids(brief,cfg,key))
+    if (rule['segment_id'] not in allowed_ids
             or type(frames) is not int or not 0 < frames <= 6 * fps
             or not evidence.is_file()
             or hashlib.sha256(evidence.read_bytes()).hexdigest() != rule['evidence_sha256']):
@@ -119,7 +125,8 @@ def spoken_segments(cfg, brief, key):
 def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=None):
  from caption_segmentation import terms_for
  product=(cfg.get('products') or {}).get(b.get('product_key'),{})
- d=copy.deepcopy(cut['draft']);fps=d['composition']['fps'];intro=original_opening(cfg,b,key,fps)
+ d=copy.deepcopy(cut['draft']);fps=d['composition']['fps'];intro=original_opening(cfg,authorization_brief or b,key,fps)
+ if intro and norm(''.join(x['text'] for x in intro['cues']))!=norm(b['segments'][0]['text']):raise RuntimeError('Batch original dialogue differs from this row')
  rows=b['segments'][1:] if intro else b['segments']
  total,bounds,cues=timing(tts,rows,fps,terms_for(product.get('clipo_product_id'),product,b,cfg))
  if intro:
