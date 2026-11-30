@@ -314,6 +314,11 @@ def main():
    draft=from_inventory(draft,r,key)
   from caption_segmentation import enabled as caption_enabled,preflight_existing,terms_for
   product=cfg['products'][b['product_key']]
+  from subtitle_modes import live_policy_for_product,apply_draft
+  modes=live_policy_for_product(product.get('clipo_product_id'),cb.api)
+  if modes:
+   draft,assignment=apply_draft(draft,modes,b,key)
+   save(out/'subtitle-modes-preflight.json',assignment)
   from bgm_policy import preflight as bgm_preflight
   report=bgm_preflight(draft,product.get('clipo_product_id'),cb.api,b)
   if report:save(out/'bgm-preflight.json',report)
