@@ -73,3 +73,5 @@
 ## 整批文案和配音重做
 
 用户明确退回一组的文案、朗读节奏和断句时，用`task_batch_revoice.py --config ... --run ... --plan ... --dry-run`报精确整篇TTS/同cut渲染条数，再去掉dry-run执行。计划绑定整组现有key/cut/render/output和用户原话，每条包含完整标点的整篇文本、无句末标点的完整caption_chunks、实际音色与统一speech_rate、保留的钩子。配音保留句间标点，不能把“字幕不带标点”扩成TTS删标点；不以变速片段拼出朗读。首次TTS意图和回执分开保存，拒绝不确定请求的重复付费；新词轴决定原速镜头和字幕，保留原生字体、花字、BGM与CTA，花字音效跟实际新起点。旧分享从当前合集撤下但保留独立链接，新版完成后只换该组入口，不伪造人审或QC通过。
+
+已撤下旧分享的整批重做，可在delivery_share pack计划给existing_group_id及existing_group_name，把新版十条直接收进该已有总组；不创建第二个组，并回读成员。

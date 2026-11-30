@@ -91,7 +91,7 @@ def prepare_row(row,p,b,script,library,cfg,out,groups):
  newbrief=copy.deepcopy(b)
  for s,text,chunks in zip(newbrief['segments'],row['texts'],row['caption_chunks']):s['text']=text;s['caption_chunks']=chunks
  allocation=choose_sources(newbrief['segments'],cut,tts,script,library,local,groups,row['hook'])
- td.cb=cb;draft,evidence=td.build(newbrief,cut,tts,script,library,local,row['key'],allocation=allocation,authorization_brief=None if row['key'].endswith('-V01') else b)
+ td.cb=cb;draft,evidence=td.build(newbrief,cut,tts,script,library,local,row['key'],allocation=allocation,authorization_brief=b)
  # Preserve the old native per-source composition, random title designs, caption family and CTA arrow.
  oldframes={urlparse(c['props']['src']).path:{k:c['props'].get(k,0 if k!='scale' else 1) for k in ['x','y','scale']} for c in cut['draft']['clips'] if c['trackId']=='main'}
  for c in draft['clips']:

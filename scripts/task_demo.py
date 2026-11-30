@@ -157,7 +157,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
    a=authorization_brief.get('checked_batch_authorization') or {}
    delegated=permits_checked_batch(authorization_brief) and key in a.get('exact_video_keys',[])
    from common import demo_problem
-   approved=(not approval_problem(authorization_brief) and not demo_problem(authorization_brief) and not aigc_problem(authorization_brief) and key.startswith(authorization_brief['brief_id']+'-V') and 2<=int(key.rsplit('-V',1)[1])<=authorization_brief['quantity'])
+   approved=(not approval_problem(authorization_brief) and not demo_problem(authorization_brief) and not aigc_problem(authorization_brief) and key.startswith(authorization_brief['brief_id']+'-V') and 1<=int(key.rsplit('-V',1)[1])<=authorization_brief['quantity'])
    if not (delegated or approved) or any(b.get(k)!=authorization_brief.get(k) for k in ['brief_id','product_key']) or aigc_tags(b)!=aigc_tags(authorization_brief):raise RuntimeError('Batch source permission mismatch')
   if ai_role and (not approved_ai or aigc_problem(material_brief)):raise RuntimeError('AI source needs human approval or exact delegated production permission')
   meta=[x for x in library if (ai_role or set(tag)&set(x.get('tags',[]))) and ((x.get('ai_generated') and x['id'] in approved_ai) if ai_role else (not x.get('ai_generated') and x.get('review_result')=='pass')) and x.get('object_url') and x['object_url'].split('?')[0].rsplit('/',1)[-1] not in (cfg.get('banned_footage_files') or {}) and not any(w in x.get('description','') for w in cb.banned_words_for(b['product_key']))];rng.shuffle(meta)
