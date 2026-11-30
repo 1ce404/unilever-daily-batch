@@ -74,7 +74,13 @@ def share(cfg, args):
         raise RuntimeError('已有收据属于另一交付分组，拒绝覆盖')
     backup(root, 'share-plan', plan)
     if not receipt['group']:
-        group = cb.api('POST', '/video-share-groups', {'name': plan['group_name']})
+        if plan.get('existing_group_id'):
+            group = cb.api('GET', '/video-share-groups/' + plan['existing_group_id'])
+            if group.get('id') != plan['existing_group_id'] or group.get('name') != plan['group_name']:
+                raise RuntimeError('Existing master group identity changed')
+            save(root / 'existing-master-before.json', group)
+        else:
+            group = cb.api('POST', '/video-share-groups', {'name': plan['group_name']})
         receipt['group'] = {'id': group['id'], 'name': plan['group_name']}
         save(receipt_path, receipt)
     group_id = receipt['group']['id']
