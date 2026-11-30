@@ -257,6 +257,17 @@ def main():
     for key, cut, draft, sig, assignment in prepared:
         v=st.videos[key]
         receipt = out/(key+'-'+sig[:16]+'.json')
+        if a.reconcile_only and not receipt.exists() and v.get('caption_repair'):
+            # Native JSON can coerce 0 into 0.0: strict JSON digests change even
+            # while validated media values remain exactly equivalent. Reuse only
+            # this current video's existing receipt and saved readback, not an alias.
+            prior_receipt=Path(v['caption_repair']).resolve()
+            saved_after=out/(key+'-after.json')
+            if (prior_receipt.parent!=out.resolve() or not prior_receipt.is_file() or not saved_after.is_file()
+                or stable_media(td.load(saved_after)['draft'])!=stable_media(cut['draft'])
+                or stable_media(cut['draft'])!=stable_media(draft)):
+                raise RuntimeError('Current repair provenance mismatch')
+            receipt=prior_receipt
         if receipt.exists():
             job=td.load(receipt)
             if v.get('render_job')!=job['job_id'] or stable_media(cut['draft'])!=stable_media(draft):raise RuntimeError('Existing repair is no longer current')
