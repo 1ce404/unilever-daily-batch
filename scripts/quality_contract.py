@@ -23,7 +23,8 @@ def contract(cfg):
 def config_issues(script,b,cfg,library=(),sound_ids=None,approved_pilot_ids=()):
  rules=contract(cfg)
  if not rules:return []
- out=[];c=script.get('config') or {};q=max(1,int(b.get('quantity',1)));style=(c.get('subtitle_style') or {}).get('style_ids') or [];music=(c.get('bgm') or {}).get('props',{}).get('ids') or [];voices=(c.get('tts') or {}).get('voices') or []
+ from production_diversity import effective_quantity
+ out=[];c=script.get('config') or {};q=max(1,effective_quantity(b));style=(c.get('subtitle_style') or {}).get('style_ids') or [];music=(c.get('bgm') or {}).get('props',{}).get('ids') or [];voices=(c.get('tts') or {}).get('voices') or []
  for label,have,need in [('原生字体',len(set((c.get('subtitle_style') or {}).get('font_ids') or [])),rules.get('min_fonts',1)),('原生字幕样式',len(set(style)),rules['min_subtitle_styles']),('BGM',len(set(music)),rules['min_bgm']),('音色候选',len({x.get('id') or x.get('voice_type') for x in voices}),rules['min_voice_choices'])]:
   if label=='BGM':
    from bgm_policy import rule_for,script_issues,override
@@ -163,12 +164,13 @@ def audit(a,cfg):
    if len(page)<100 or isinstance(sound_catalog,list) or len(sound_rows)>=sound_catalog.get('total',len(sound_rows)):break
    skip+=len(page)
   from common import demo_first,aigc_problem
+  from demo_authorization import permits_preview
   pilot=bool(getattr(a,'demo_pilot',False) and demo_first(cfg,b) and not st.data.get('briefs',{}).get(b['brief_id'],{}).get('generation_id') and not b.get('demo_approval') and not aigc_problem(b))
   approved=(cfg.get('approved_ai_hook_ids') or {}).get(b['brief_id'],[]) if pilot else []
   if pilot and not approved:
    from demo_authorization import preview_ai_ids
    approved=preview_ai_ids(b,cfg,b['brief_id']+'-V01')
-  sound_ids={x['id'] for x in sound_rows};lib=cb.list_segments(cfg['products'][b['product_key']]['clipo_product_id']);issues=config_issues(script,b,cfg,lib,sound_ids,approved_pilot_ids=approved);report.append({'brief':b['brief_id'],'script_id':sid,'issues':issues,'scope':'one authorized demo' if approved else 'full batch'});print(b['brief_id'],'PASS' if not issues else 'BLOCK '+str(issues),flush=True)
+  sound_ids={x['id'] for x in sound_rows};lib=cb.list_segments(cfg['products'][b['product_key']]['clipo_product_id']);issues=config_issues(script,b,cfg,lib,sound_ids,approved_pilot_ids=approved);report.append({'brief':b['brief_id'],'script_id':sid,'issues':issues,'scope':'one authorized demo' if approved or permits_preview(b) else 'full batch'});print(b['brief_id'],'PASS' if not issues else 'BLOCK '+str(issues),flush=True)
  p=Path(a.run)/'clipo/quality-config-audit.json';p.write_text(json.dumps(report,ensure_ascii=False,indent=2));return int(any(x['issues'] for x in report))
 
 def main():
