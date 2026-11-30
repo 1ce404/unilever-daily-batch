@@ -131,7 +131,9 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
   group=[x for x in original if x['id'].split('-')[0]==s['id']]
   if not group:raise RuntimeError('No native main shots for segment '+s['id'])
   groups[s['id']]=group;oldbounds.append(group[0]['from'])
- oldbounds.append(d['composition']['durationInFrames']);by_path={urlparse(x.get('object_url') or '').path:x for x in library};used=set();main=[];sources=[];rng=random.Random(key);hook_rule=(cfg.get('continuous_demo_hooks') or {}).get(key)
+ oldbounds.append(d['composition']['durationInFrames']);by_path={urlparse(x.get('object_url') or '').path:x for x in library};used=set();main=[];sources=[];rng=random.Random(key);hook_rule=copy.deepcopy((cfg.get('continuous_demo_hooks') or {}).get(key))
+ if hook_rule and hook_rule.get('fit_first_two_segments'):
+  hook_rule['durationInFrames']=max(bounds[1],min(hook_rule['durationInFrames'],bounds[2]-hook_rule.get('minimum_bridge_frames',30)))
  for i,s in enumerate(b['segments']):
   begin,end=bounds[i:i+2]
   if hook_rule and i==0:end=hook_rule['durationInFrames']
@@ -172,7 +174,6 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
    path=urlparse(pick['object_url']).path;used.add(path);x=copy.deepcopy(base[min(j,len(base)-1)]);x.update(id=s['id']+'-'+str(j),**{'from':cursor,'durationInFrames':frames,'motion':None,'transitionIn':base[0].get('transitionIn') if j==0 else None,'transitionOut':None})
    if (x.get('transitionIn') or {}).get('type') in cfg.get('task_remove_black_reveal_transitions',[]):x['transitionIn']=None
    native_start=next((z['props'].get('startFrom',0) for z in base if urlparse(z['props']['src']).path==path),0);native_start=max(safe_start,min(native_start,max(safe_start,safe_end-frames-2)));x['props'].update(src=pick['object_url'],startFrom=native_start,playbackRate=1,volume=0,muted=True,fit='cover',scale=cfg.get('task_ai_footer_crop_scale',1) if ai_role else 1,x=0,y=0,alt=pick.get('description',''));x['props'].pop('loop',None);main.append(x);sources.append({'clip':x['id'],'source_segment_id':pick['id'],'source_path':path,'source_available_frames':available,'used_frames':frames,'startFrom':native_start});cursor+=frames
- hook_rule=(cfg.get('continuous_demo_hooks') or {}).get(key)
  if hook_rule:
   from demo_authorization import permits_preview
   from common import demo_problem
@@ -330,6 +331,11 @@ def main():
   for i,sg in enumerate(script['segments']):
    if not sg.get('effect') or sg['id'] in existing:continue
    fx=sg['effect'];template=effect_template(fx['template_id'],r);validate_code(template['code']);start,end=evidence['segment_frames'][i:i+2];draft['clips'].append({'id':sg['id']+'-x0','trackId':'effect','from':start,'durationInFrames':min(end-start,66),'component':'RemotionClip','props':{'code':template['code'],'params':fx.get('params',{}),'x':0,'y':0,'scale':1}})
+  layout=(cfg.get('demo_effect_layouts') or {}).get(key)
+  if layout:
+   from task_caption_repair import fit_native_effect_instances
+   transforms={c['id']:{**layout,'source_code_sha256':hashlib.sha256(c['props']['code'].encode()).hexdigest(),'allow_composition_adapter':True} for c in draft['clips'] if c.get('trackId')=='effect' and c.get('component')=='RemotionClip'}
+   draft=fit_native_effect_instances(draft,transforms);save(out/'effect-layout.json',transforms)
   from quality_contract import contract
   if contract(cfg).get('require_title_entry_sound'):
    from title_audio import from_inventory

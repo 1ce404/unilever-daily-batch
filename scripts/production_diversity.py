@@ -76,6 +76,8 @@ def distribution_issues(records,quantity,opening_exception=None):
     return out
 
 def effective_quantity(brief):
+    from checked_batch_authorization import permits_checked_batch
+    if permits_checked_batch(brief):return int(brief['quantity'])
     from demo_authorization import permits_preview
     return 1 if permits_preview(brief) else int(brief['quantity'])
 

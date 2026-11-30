@@ -190,6 +190,11 @@ def title_template_instance(template,params,cfg):
   before=replacement['from'];after=replacement['to']
   if not before or code.count(before)!=1:raise RuntimeError('Inspected title anchor no longer matches')
   code=code.replace(before,after)
+ if rule.get('instance_transform'):
+  from task_caption_repair import fit_native_effect_instances
+  clip={'id':'template-instance','trackId':'effect','component':'RemotionClip','props':{'code':code,'params':out}}
+  transform={**rule['instance_transform'],'source_code_sha256':hashlib.sha256(code.encode()).hexdigest(),'allow_composition_adapter':True}
+  code=fit_native_effect_instances({'clips':[clip]},{clip['id']:transform})['clips'][0]['props']['code']
  return code,out
 
 def approved_copy_variants(b,key,plan,ref):
@@ -232,7 +237,7 @@ def budget(a,cfg):
  problems=diversity_plan_issues(b,cfg['products'][b['product_key']].get('clipo_product_id'))
  if problems:raise RuntimeError('；'.join(problems))
  sid=st.data['briefs'][a.brief]['script_id'];script=cb.api('GET','/video-scripts/'+sid);root=Path(a.run)/'task-bulk';root.mkdir(exist_ok=True)
- save(root/(a.brief+'-script.json'),script);save(root/(a.brief+'-library.json'),cb.list_segments(script['product_id']));save(root/'styles.json',pages('/resource/subtitle-style'))
+ save(root/(a.brief+'-script.json'),script);save(root/(a.brief+'-library.json'),cb.list_segments(script['product_id']));save(root/'styles.json',pages('/resource/subtitle-style'));save(root/'styles-v2.json',pages('/resource/subtitle-style-v2'))
  from bgm_policy import rule_for,live_pool
  bgm_rule=rule_for(script['product_id'])
  music=live_pool(bgm_rule,cb.api,b)[0] if bgm_rule else read(Path(a.run)/'clipo/task-inventory/bgm.json');save(root/'music.json',music)
@@ -360,12 +365,13 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  rows=copy.deepcopy(b)
  for s,text in zip(rows['segments'],got):s['text']=text;s.pop('caption_chunks',None)
  draft,evidence=td.build(rows,{**cut,'draft':d},tts,script,library,cfg,key,allocation=allocation['plan']['videos'][key]['segments'],authorization_brief=b)
- styles=read(assets/'styles.json');styleid=script['config']['subtitle_style']['style_ids'][i%len(script['config']['subtitle_style']['style_ids'])];style=next(x for x in styles if x['id']==styleid)
+ styles=read(assets/('styles-v2.json' if script['config']['subtitle_style'].get('version')=='v2' else 'styles.json'));styleid=script['config']['subtitle_style']['style_ids'][i%len(script['config']['subtitle_style']['style_ids'])];style=next(x for x in styles if x['id']==styleid)
  fieldmap={'alignType':'align_type','backgroundColor':'background_color','strokeColor':'stroke_color','strokeWidth':'stroke_width','textColor':'text_color','textShadow':'text_shadow','bold':'bold','italic':'italic','underline':'underline'}
  for x in draft['clips']:
   if x['trackId']=='overlay':
    highlighted=next((rule['color'] for rule in (cfg.get('caption_highlights') or {}).get('rules',[]) if any(term in x['props']['text'] for term in rule['terms'])),None)
-   x['props'].update({dst:style.get(src) for src,dst in fieldmap.items()})
+   if script['config']['subtitle_style'].get('version')=='v2':x['props']['style']=copy.deepcopy(style['style'])
+   else:x['props'].update({dst:style.get(src) for src,dst in fieldmap.items()})
    if highlighted:
     if style.get('textColor')=='#000000':highlighted='#8F5700' if highlighted=='#FFD36A' else '#944868'
     x['props']['text_color']=highlighted
@@ -383,6 +389,8 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  fontid=fontids[i%len(fontids)];font=next(z for z in fonts if z['id']==fontid)
  for x in draft['clips']:
   if x['trackId']!='overlay':continue
+  if script['config']['subtitle_style'].get('version')=='v2':
+   x['component']='SubtitleV2Clip';x['props'].update(font_family=font['name'],font_url=font['url'],font_size=36,style=copy.deepcopy(style['style']));continue
   text=x['props']['text'];p={'text':text,'font_family':font['name'],'font_url':font['url'],'font_size':36,'top':78,'from_bottom':None,'padding_x':None}
   p.update({dst:style.get(src) for src,dst in fieldmap.items()})
   for rule in (cfg.get('caption_highlights') or {}).get('rules',[]):
