@@ -147,7 +147,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
   if hook_rule and i==1:begin=hook_rule['durationInFrames']
   length=end-begin
   if length<=0:raise RuntimeError('Whole voice is too short for continuous opening')
-  tag=s['visual_tags'];base=groups[s['id']];ai_role=bool(tag) and all(t.startswith('AI-') for t in tag);approved_ai=set((cfg.get('approved_ai_hook_ids') or {}).get(b['brief_id'],[]))
+  tag=s['visual_tags'];base=groups[s['id']];ai_role=bool(tag) and all(t.startswith('AI-') for t in tag);approved_ai=(set((cfg.get('approved_ai_hook_ids') or {}).get(b['brief_id'],[])) if i==0 else set(((cfg.get('approved_ai_segment_ids') or {}).get(b['brief_id'],{}) or {}).get(s['id'],[])))
   from demo_authorization import preview_ai_ids
   approved_ai.update(preview_ai_ids(b,cfg,key,s['id']))
   material_brief=authorization_brief or b

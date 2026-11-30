@@ -263,8 +263,14 @@ def main():
             # this current video's existing receipt and saved readback, not an alias.
             prior_receipt=Path(v['caption_repair']).resolve()
             saved_after=out/(key+'-after.json')
+            saved_media=stable_media(td.load(saved_after)['draft']) if saved_after.is_file() else {}
+            current_media=stable_media(cut['draft'])
+            # Render success may refresh only the auto cover URL. Prove current
+            # output identity first, then retain every non-cover media field.
+            if cut.get('output_status')!='success' or cut.get('output_object_key')!=v.get('object_key'):raise RuntimeError('Current repaired output is not bound')
+            saved_media.pop('cover_url',None);current_media.pop('cover_url',None)
             if (prior_receipt.parent!=out.resolve() or not prior_receipt.is_file() or not saved_after.is_file()
-                or stable_media(td.load(saved_after)['draft'])!=stable_media(cut['draft'])
+                or saved_media!=current_media
                 or stable_media(cut['draft'])!=stable_media(draft)):
                 raise RuntimeError('Current repair provenance mismatch')
             receipt=prior_receipt

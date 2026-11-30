@@ -126,7 +126,7 @@ def repair(a,cfg):
  if expected!=[x for x in draft['clips'] if x['trackId']!='main']:raise RuntimeError('Protected tracks changed')
  issues=cut_checks(b,draft,v.get('voice'))
  if issues:raise RuntimeError('Repair gate '+str(issues))
- out=Path(a.run)/'task-bulk'/key/'source-repair';out.mkdir(exist_ok=True);sig=td.digest(stable_media(draft));budgetfile=out/'budget.json'
+ out=Path(a.run)/'task-bulk'/key/'source-repair';out.mkdir(exist_ok=True,parents=True);sig=td.digest(stable_media(draft));budgetfile=out/'budget.json'
  if a.dry_run:save(budgetfile,{'at':time.time(),'hash':sig,'plan':plan});print('DRY-RUN',key,'1 source-only native rerender; 0 TTS, timing/captions/packaging/audio preserved');return
  rec=read(budgetfile)
  if rec['hash']!=sig or rec['plan']!=plan or time.time()-rec['at']>3600:raise RuntimeError('Missing exact source repair dry-run')
@@ -279,8 +279,8 @@ def allocate(a,cfg):
    if not ids:raise RuntimeError('Missing role allocation '+key+'/'+s['id'])
    for sid in ids:
     m=library[sid];path=td.urlparse(m['object_url']).path
-    ai_role=s is b['segments'][0] and bool(s['visual_tags']) and all(t.startswith('AI-') for t in s['visual_tags'])
-    approved_ai=set((cfg.get('approved_ai_hook_ids') or {}).get(a.brief,[]))
+    ai_role=bool(s['visual_tags']) and all(t.startswith('AI-') for t in s['visual_tags'])
+    approved_ai=set((cfg.get('approved_ai_hook_ids') or {}).get(a.brief,[])) if s is b['segments'][0] else set(((cfg.get('approved_ai_segment_ids') or {}).get(a.brief,{}) or {}).get(s['id'],[]))
     approved_hook=ai_role and m.get('ai_generated') and sid in approved_ai and not aigc_problem(b) and len(ids)==1
     if (not approved_hook and (m.get('ai_generated') or m.get('review_result')!='pass')) or (not approved_hook and not set(m.get('tags',[]))&set(s['visual_tags'])) or path in used:raise RuntimeError('Invalid/duplicate source in allocation')
     used.add(path)

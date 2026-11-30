@@ -92,9 +92,11 @@ def validate_body(body,b,library):
 
 def permits_demo_revision(item,b,current):
  from demo_authorization import permits_preview
+ from common import demo_problem,aigc_problem
  a=item.get('revision_authorization') or {}
- return (permits_preview(b) and a.get('by')=='用户' and bool(a.get('instruction'))
-  and a.get('brief_id')==b['brief_id'] and type(a.get('quantity')) is int and a['quantity']==1
+ scoped_batch=(not approval_problem(b) and not demo_problem(b) and not aigc_problem(b) and a.get('scope')=='same_task_remaining_batch' and type(a.get('quantity')) is int and a['quantity']==b.get('quantity',0)-1)
+ return ((permits_preview(b) or scoped_batch) and a.get('by')=='用户' and bool(a.get('instruction'))
+  and a.get('brief_id')==b['brief_id'] and (scoped_batch or type(a.get('quantity')) is int and a['quantity']==1)
   and a.get('previous_body_digest')==digest(current) and a.get('new_copy_hash')==copy_hash(b))
 
 def inspect(a,cfg):
