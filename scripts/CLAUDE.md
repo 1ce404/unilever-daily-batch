@@ -130,3 +130,5 @@ caliber_voices.py/caliber_voice_sync.py: 用户2026-11-30最终限定仅caliber�
 production_diversity.py/sku_diversity_sync.py: 用户2026-11-30确认至少4种并覆盖整片；51SKU单片实际源/近似分组去重，整组开头/正文组合/结尾/包装至少4且均衡，完整画面序列不照搬。计划前容量不足先确认AI，禁止自动凑数；opening_reuse_authorization仅按明确原话、brief及指定视觉组放行开头。模块接提交/补量/建脚本/prepare/手动配置/原生demo/bulk/交付检查，需真实预览证据，不冒充视觉自动判重。见references/production-diversity.md。
 
 单条demo差异计划限当前V01；task_demo的demo_original_openings保留有源证据的开场原声，正文TTS单独接入。
+
+任务批量适配花字保存逐clip的当前模板原码与适配后源码SHA，供最终来源闸门核对；进度详情展示待处理草稿的实际last_error，不把已配音误称已渲染。
