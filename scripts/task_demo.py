@@ -155,7 +155,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
   else:
    preferred=[by_path.get(urlparse(x['props']['src']).path) for x in base];ordered=[x for x in preferred if x and x['id'] in valid]+meta
   count=(1 if ai_role or hook_rule and (i==1 or s.get('role')=='product') else (max(1,math.ceil(length/60)) if hook_rule else max(len(base),math.ceil(length/60))));cursor=begin
-  if allocation is not None:count=fit_source_count(ordered,used,length,count,cfg,fps)
+  if allocation is not None:count=fit_source_count(ordered,used,length,1,cfg,fps)
   for j in range(count):
    frames=length//count+(j<length%count);pick=None
    for m in ordered:
@@ -298,7 +298,7 @@ def main():
    if hints:sg['caption_chunks']=hints
   tts=load(out/'tts.json')
   if (out/'gain-upload.json').exists():tts['audio_url']=cb.api('POST','/storage/download-tokens',{'object_key':load(out/'gain-upload.json')['object_key']})['download_url']
-  library=cb.list_segments(cfg['products'][b['product_key']]['clipo_product_id']);draft,evidence=build(b,cut,tts,script,library,cfg,key)
+  library=cb.list_segments(cfg['products'][b['product_key']]['clipo_product_id']);draft,evidence=build(b,cut,tts,script,library,cfg,key,allocation=(cfg.get('demo_source_allocations') or {}).get(key))
   # Native assembly can omit an effect node; materialize every configured product/texture title.
   existing={x['id'].split('-')[0] for x in draft['clips'] if x['trackId']=='effect'}
   for x in draft['clips']:
