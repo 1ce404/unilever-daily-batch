@@ -218,6 +218,13 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
 
 SNOW_CODE='import React from \'react\';\nimport {AbsoluteFill,useCurrentFrame,useVideoConfig} from \'remotion\';\nexport const Composition=()=>{const f=useCurrentFrame(),{fps,width,height}=useVideoConfig();const t=f/fps;\nreturn <AbsoluteFill style={{pointerEvents:\'none\',overflow:\'hidden\'}}><svg width={width} height={height} viewBox="0 0 1080 1920" style={{position:\'absolute\',inset:0}}>{Array.from({length:18},(_,i)=>{const x=(i*173+61)%1080+Math.sin(t*.7+i)*9;const y=((i*83+20)+t*(22+i%4*5))%470;const a=.22+(i%4)*.08;const rad=1.8+i%3;return <g key={i} transform={`translate(${x} ${y}) rotate(${i*23+t*8})`} opacity={a} stroke="white" strokeWidth="1.4" strokeLinecap="round">{i%4===0?<g><path d="M-4 0H4M0-4V4M-3-3L3 3M-3 3L3-3"/></g>:<circle r={rad} fill="white" stroke="none"/>}</g>})}</svg></AbsoluteFill>};'
 
+def apply_reviewed_title_palette(draft,catalog,palette,key):
+ from task_bulk import title_sound_plan
+ from sound_events import apply_plan
+ events=title_sound_plan(draft,catalog,palette,key)
+ result,notes=apply_plan(draft,events,catalog)
+ return result,{'plan':events,'notes':notes,'scope':'task-specific reviewed short quiet palette; native optional clip fields explicit'}
+
 def main():
  p=argparse.ArgumentParser();p.add_argument('cmd',choices=['voice','gain','prepare','patch','snow','render','music']);p.add_argument('--config',required=True);p.add_argument('--run',required=True);p.add_argument('--brief',required=True);p.add_argument('--patch-plan');p.add_argument('--revision',default='');p.add_argument('--voice-index',type=int);p.add_argument('--dry-run',action='store_true');a=p.parse_args();cfg=load_config(a.config);cb.CFG=cfg;cb.BASE=cfg['clipo']['base_url'].rstrip('/')+'/api/v1';r=Path(a.run);st=cb.State(r);b=next(x for x in cb.load_briefs(r) if x['brief_id']==a.brief);key=a.brief+'-V01';out=r/'demo-native'/key
  if a.revision:
@@ -287,7 +294,12 @@ def main():
  if a.cmd=='patch':
   plan=load(a.patch_plan);entry=plan['videos'][key]
   if not plan.get('authorization'):raise RuntimeError('Missing user revision authorization')
-  draft=copy.deepcopy(cut['draft']);save(out/('patch-before-'+digest(draft)[:12]+'.json'),cut)
+  draft=copy.deepcopy(cut['draft'])
+  if entry.get('expected_prepared_hash'):
+   stored=load(out/'draft.json');check=load(out/'preflight.json')
+   if digest(stored)!=entry['expected_prepared_hash'] or check['draft_hash']!=digest(stored) or check['issues']:raise RuntimeError('Prepared demo patch binding changed')
+   draft=stored
+  save(out/('patch-before-'+digest(draft)[:12]+'.json'),cut)
   for x in draft['clips']:
    if x['trackId']=='overlay':
     x['props']['text']=caption_text(x['props']['text'],cfg)
@@ -317,6 +329,9 @@ def main():
    draft['clips'].append({'id':'8-x0','trackId':'effect','from':start,'durationInFrames':min(66,end-start),'component':'RemotionClip','props':{'code':code,'params':params,'x':0,'y':0,'scale':1}})
    from title_audio import from_inventory
    draft=from_inventory(draft,r,key)
+  if entry.get('use_task_title_sound_palette'):
+   if not cfg.get('task_bulk_title_sound_palette'):raise RuntimeError('No task-authorized title palette')
+   draft,receipt=apply_reviewed_title_palette(draft,load(r/'clipo/task-inventory/sfx.json'),cfg['task_bulk_title_sound_palette'],key);save(out/'task-title-sounds.json',receipt)
   from qc import cut_checks
   issues=cut_checks(b,draft,load(out/'voice-intent.json')['voice']['voice_type']);save(out/'draft.json',draft);save(out/'preflight.json',{'issues':issues,'draft_hash':digest(draft),'patch_plan':plan})
   if issues:raise RuntimeError('Patch gate: '+str(issues))
@@ -347,6 +362,8 @@ def main():
   if contract(cfg).get('require_title_entry_sound'):
    from title_audio import from_inventory
    draft=from_inventory(draft,r,key)
+  if cfg.get('task_bulk_title_sound_palette'):
+   draft,receipt=apply_reviewed_title_palette(draft,load(r/'clipo/task-inventory/sfx.json'),cfg['task_bulk_title_sound_palette'],key);save(out/'task-title-sounds.json',receipt)
   from caption_segmentation import enabled as caption_enabled,preflight_existing,terms_for
   product=cfg['products'][b['product_key']]
   from subtitle_modes import live_policy_for_product,apply_draft

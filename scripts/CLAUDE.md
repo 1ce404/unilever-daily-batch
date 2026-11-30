@@ -135,3 +135,5 @@ production_diversity.py/sku_diversity_sync.py: 用户2026-11-30确认至少4种�
 
 
 task_batch_revoice.py：客户明确整批重做时，按精确当前cut/render清单一次预算整篇TTS和同cut渲染；每条保留叙述标点、统一实际speed_ratio，字幕独立按完整词组去句末标点。保留AI、原生包装与所有旧收据；无新视频或AI，TTS意图不确定不重试。
+
+task_demo支持本任务已听审短音效palette覆盖旧默认花字音效；patch以精确prepared hash复用本地待渲染草稿，只换音效不重复包裹花字或重新TTS。
