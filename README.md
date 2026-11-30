@@ -7,7 +7,7 @@ Agent skill：联合利华千川 / 逛逛混剪视频批量生产（清扬、力
 → 量产（同一任务续生成）→ 交付闸门 → 每 10 条一个分享链接 + 本地文件夹
 ```
 
-片子怎么剪（画面、配音、BGM、字幕、贴图、音效、审核标准）由 Clipo Remix 上每个产品的提示词决定；skill 管文案、流程和检查。
+片子怎么剪（画面、配音、BGM、字幕、贴图、音效、审核标准）由 Clipo Remix 上每个产品的提示词决定；skill 管文案、流程和检查。平台操作全部通过 Clipo Remix MCP。
 音色以产品当前平台提示词为唯一来源。skill 不覆盖音色、不设本地黑白名单、不筛配音性别；保留实际音色记录与音量检查。
 画面默认从标签下全部素材随机选取；用户明确指定才固定素材或限定候选池。开头切片可重复，不强制补池、换片或查重。
 
@@ -40,7 +40,7 @@ python3 -I scripts/sync_skill.py --apply
 
 更新固定使用原安装目录，不新增 skill 包，不创建旧版备份。Git clone 安装只允许干净工作树快进；复制/ZIP 安装在原目录替换仓库文件并更新校验清单。旧版从 GitHub 历史恢复；检测到本地改动时停止，不直接覆盖。首次更新缺少 `sync_skill.py` 的旧安装时，先把更新脚本放入原目录，不另装一份 skill。提交入口会核对 GitHub main 提交号；离线、无仓库权限或本地改动时明确报阻塞，不声称另一台电脑已更新。
 
-依赖：Python 3.9+（只用标准库）、[`lark-cli`](https://github.com/larksuite)（读飞书文档，要先登录）、能访问 Clipo Remix；测配音（`scripts/voice_check.py`）另需 ffmpeg 和 numpy。
+依赖：Python 3.9+（只用标准库）、[`lark-cli`](https://github.com/larksuite)（读飞书文档，要先登录）、Clipo Remix MCP（agent 的 MCP 配置里加 `{"clipo-remix": {"url": "https://clipo-remix.tezign.com/mcp"}}`）；成片技术检查用 ffmpeg。
 
 ## 用法
 
@@ -55,7 +55,8 @@ python3 -I scripts/sync_skill.py --apply
 | `config/<品牌>.json` | 品牌共用：资料来源、条数、禁用词、命名、生产参数 |
 | `config/<品牌>/<产品>.json` | 每个产品的卖点、机制、CTA、禁用词、素材标签、写法要求 |
 | `gold/<品牌>.json` | 范本稿 |
-| `scripts/` | 看总排期、拉资料、拆排期、任务卡、lint、待审文档、Clipo 批量生产 / 分享 / 下载、AI 素材生成、AI 素材打标、分类复核与画面返工 |
+| `scripts/` | 8 个本地命令：看总排期、拉资料、拆排期、任务卡、lint（含平台改写闸门）、人审文档与提交闸门、版本同步。平台操作走 MCP，不加脚本 |
+| `references/mcp-flow.md` | 每一步调哪个 MCP 工具；`mcp-gaps.md` 记 MCP 还缺的能力 |
 | `references/` | 写法、平台接口、QC、AIGC 素材标准、人物 AIGC 流程、接入新品牌 |
 | `tests/` | 单测：`python3 -I -m unittest discover -s tests` |
 

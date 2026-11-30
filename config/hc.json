@@ -3,7 +3,7 @@
   "brand_key": "hc",
   "_note": "2026-11-17 新接入 HC-逛逛品线（奥妙洗衣液 / 凝珠、金纺柔顺剂 / 护衣精华 / 留香珠，共 21 个平台产品）。依据：HC 脚本合集 0831~1120（https://tezign.feishu.cn/wiki/RxN6wVvLei4EK3kUhBFcDyFXnUh）、QC 文档「定制化标准 · HC-逛逛」。平台产品 11-16 新建，只有名字、没有切片、提示词是平台默认",
   "demo_first": true,
-  "_demo_first_note": "用户 11-17：这条品线的流程是 出脚本 → 人审脚本 → 每个脚本先出 1 条 demo → 人审 demo → demo 没问题再量产。submit 第一次只生成 1 条，review_doc.py approve-demo 记下人的通过，再 submit 量产（同一个平台任务接着生成）",
+  "_demo_first_note": "用户 11-17：这条品线的流程是 出脚本 → 人审脚本 → 每个脚本先出 1 条 demo → 人审 demo → demo 没问题再量产。gate --stage demo 只放 1 条，review_doc.py approve-demo 记下人的通过，再 submit 量产（同一个平台任务接着生成）",
   "sources": {
     "schedule": null,
     "recent_scripts": "https://tezign.feishu.cn/wiki/RxN6wVvLei4EK3kUhBFcDyFXnUh",
@@ -89,7 +89,7 @@
   },
   "clipo": {
     "base_url": "https://clipo-remix.tezign.com",
-    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；submit 把审过的文案逐字交给平台建脚本（其余按产品提示词配），再核对一遍"
+    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；建脚本时把审过的文案逐字写进平台脚本（MCP update_video_script），再读回核对"
   },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "delivery_naming": "TZ-{yy}-{date}-{brand_tag}-{product_short}-brief{n}",
@@ -119,7 +119,7 @@
     "秃顶",
     "脱发"
   ],
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（poll 拦）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
+  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
   "open_questions": [
     "每天 / 每批做哪些产品、各多少条（daily_quota 是空的）",
     "交付链接命名：先按 TZ-26-MMDD-HC-<产品简称>-brief1",

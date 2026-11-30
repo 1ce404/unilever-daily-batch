@@ -3,7 +3,7 @@
 [INPUT]: 依赖 common 的品牌事实、已审文案、卡审库与句长工具。
 [OUTPUT]: 提供底稿与平台改写的合规检查；产品配了 review_blocks 时按卡审库拦文案（high 报错，mid/low 提醒）；
           正面干净、干爽与时间顺序不算负面或极限词；开头切片可复用，不要求素材数量匹配交付条数。
-[POS]: scripts 的机械文案门禁；clipo_batch 与断点恢复共用，不改输入文案。
+[POS]: scripts 的机械文案门禁；review_doc 与 brief_card 复用；--rewrites 检查 MCP 读回的平台改写，不改输入文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 
 Lint brief scripts against the QC doc rules that can be checked mechanically.
@@ -14,7 +14,7 @@ Checks facts and compliance, plus variety. The team's way of writing (references
 fixed selling-point line and the mechanism + CTA line across briefs on purpose; what must differ is the
 opening, so variety only compares openings (lint_variety). Style itself is not checked.
 Exit 1 when any brief has errors. Writes runs/<day>/lint.json. Warnings are for the reviewer.
-Also importable: lint_text() / lint_brief() / lint_script() are reused by clipo_batch.py on Clipo's rewritten copy.
+Also: --rewrites <file> checks the copy Clipo rewrote per cut (saved from MCP) with lint_text() / lint_script().
 """
 import argparse
 import difflib
@@ -332,7 +332,7 @@ def lint_pools(brief, segs):
         if pool:
             n = len(pool.get("clips") or [])
             if not (pool.get("query") and pool.get("score") and pool.get("tags") is not None):
-                out.append(("error", f"S{sg.get('id')} footage_pool 要有 query、tags、score（用 clipo_batch.py pool 生成）"))
+                out.append(("error", f"S{sg.get('id')} footage_pool 要有 query、tags、score（用 MCP search_video_segments 选出）"))
             opener = k_open(segs, sg) or sg.get("silent")
             if not n:
                 out.append(("error", f"S{sg.get('id')} 素材池为空，至少选一条合格素材"))
@@ -341,7 +341,7 @@ def lint_pools(brief, segs):
             elif not opener and brief.get("quantity") and -(-brief["quantity"] // n) > 4:
                 out.append(("warn", f"S{sg.get('id')} 池子 {n} 条、交付 {brief['quantity']} 条，每条素材要用 {-(-brief['quantity'] // n)} 次，再多找几条"))
         elif single and not brief.get("pack") and not (k_open(segs, sg) or sg.get("silent")):
-            out.append(("error", f"S{sg.get('id')} 只钉了一条素材，这个 brief 的视频画面会全一样：用 clipo_batch.py pool 做 {POOL_MIN} 条以上的素材池，"
+            out.append(("error", f"S{sg.get('id')} 只钉了一条素材，这个 brief 的视频画面会全一样：用 MCP search_video_segments 选 {POOL_MIN} 条以上做素材池，"
                                  "或按素材拆小 brief 再 pack 合并交付"))
     return out
 
@@ -357,7 +357,7 @@ def lint_silent(segs):
         if any(not x.get("silent") for x in segs[:k]):  # 11-20：原片开头超过 10 秒要拆成连续几段无口播，都在最前面
             out.append(("error", f"S{sg.get('id')} 无口播原片段只能放在最前面（开头）"))
         if not sg.get("footage_pool") and not (f.get("segment_id") and f.get("query")):
-            out.append(("error", f"S{sg.get('id')} 无口播原片段要写 footage_pool（clipo_batch.py pool 生成），或 footage.segment_id + footage.query"))
+            out.append(("error", f"S{sg.get('id')} 无口播原片段要写 footage_pool（MCP search_video_segments 选出），或 footage.segment_id + footage.query"))
         if seg_text(sg).strip() or seg_alts(sg):
             out.append(("error", f"S{sg.get('id')} 是无口播原片段，不能写文案"))
     if segs and all(s.get("silent") for s in segs):
@@ -471,14 +471,42 @@ def lint_script(texts, segs, brief, cfg, product):
     return issues
 
 
+def lint_rewrites(path, cfg, run):
+    """平台改写闸门：文件是 {cut_id: {"brief_id": ..., "texts": [每个口播段的改写全文]}}，由 Agent 经 MCP 读回落盘。
+    违规的 cut 不渲染、不送审、不交付（铁律 3）。返回 {cut_id: [错误]}。"""
+    briefs = {b["brief_id"]: b for b in day_briefs(run, cfg)}
+    out = {}
+    for cut, row in json.loads(Path(path).read_text()).items():
+        b = briefs.get(row.get("brief_id"))
+        if not b:
+            out[cut] = [f"brief {row.get('brief_id')} 不在 {run}/briefs"]
+            continue
+        product, segs, texts = cfg["products"][b["product_key"]], voiced(b["segments"]), row.get("texts") or []
+        if len(texts) != len(segs):
+            out[cut] = [f"改写 {len(texts)} 段，审过的脚本 {len(segs)} 段"]
+            continue
+        errs = [m for t in texts for l, m in lint_text(t, cfg, product) if l == "error"]
+        errs += [m for l, m in lint_script(texts, segs, b, cfg, product) if l == "error"]
+        if errs:
+            out[cut] = errs
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--brief")
+    ap.add_argument("--rewrites", help="MCP 读回的每条平台改写 JSON；只查改写，不查底稿")
     args = ap.parse_args()
     cfg = load_config(args.config)
     run = Path(args.run)
+    if args.rewrites:
+        bad = lint_rewrites(args.rewrites, cfg, run)
+        for cut, errs in bad.items():
+            print(f"❌ {cut}：" + "；".join(errs[:3]))
+        print(f"改写闸门：{len(bad)} 条驳回" if bad else "改写闸门：0 条驳回")
+        sys.exit(1 if bad else 0)
     every = day_briefs(run, cfg)
     cross = lint_day(every, cfg)
     for k, v in lint_variety(every, cfg, run).items():

@@ -119,7 +119,7 @@
   },
   "clipo": {
     "base_url": "https://clipo-remix.tezign.com",
-    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；submit 把审过的文案逐字交给平台建脚本（其余按产品提示词配），再核对一遍"
+    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；建脚本时把审过的文案逐字写进平台脚本（MCP update_video_script），再读回核对"
   },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}-{audience}-{direction}",
   "open_questions": [
@@ -133,7 +133,7 @@
     },
     {
       "about": "all",
-      "q": "三个产品都有被平台切片审核拒绝的风险素材，平台生成不会自动避开仍带标签的风险切片；需在平台删除或去标签，具体数量以当天 preflight 为准"
+      "q": "三个产品都有被平台切片审核拒绝的风险素材，平台生成不会自动避开仍带标签的风险切片；需在平台删除或去标签，具体数量以当天 MCP list_product_segments 为准"
     }
   ],
   "review": {
@@ -175,7 +175,7 @@
     "红疹",
     "秃顶"
   ],
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（poll 拦）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
+  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
   "direction_tags": {
     "_note": "按排期「内容方向」里的关键词匹配，从上往下第一个命中的算；都不命中用 default",
     "rules": [
@@ -262,7 +262,7 @@
   },
   "_banned_footage_note_1116": "QC 1116 Part1：画面上掉头皮屑的 AI 素材、明星脸、医生元素（白大褂等）、脸部有过敏症状都不要",
   "aigc": {
-    "_look_note": "用户 11-18：清扬 AIGC 角色都要帅哥美女，但不要明显脸谱。aigc_gen 提交前检查：提示词要写到 look_words 之一（说清好看），并且写到 natural_words 之一（说清自然真实）；出现 mask_words 提醒改写",
+    "_look_note": "用户 11-18：清扬 AIGC 角色都要帅哥美女，但不要明显脸谱。生成 AIGC 前自查：提示词要写到 look_words 之一（说清好看），并且写到 natural_words 之一（说清自然真实）；出现 mask_words 提醒改写",
     "look_words": [
       "帅气",
       "帅哥",
@@ -308,7 +308,7 @@
     "Exciting",
     "清扬专属bgm"
   ],
-  "_bgm_note": "用户 11-19：清扬 BGM 要有节奏感、有激情。submit 用这些分类替换平台提示词随机挑的（原来含治愈 / 清新 / 氛围感，偏柔）",
+  "_bgm_note": "用户 11-19：清扬 BGM 要有节奏感、有激情。改草稿时从这些分类选 BGM，替换平台随机挑的（原来含治愈 / 清新 / 氛围感，偏柔）",
   "bgm_volume": 0.25,
   "_bgm_volume_note": "用户 11-19：清扬 BGM 0.08 听不到（比口播低约 14dB）。实测 0.25 时 BGM 约 -27dB、口播约 -23dB，节奏清楚不压口播",
   "sfx_volume": 0.35,

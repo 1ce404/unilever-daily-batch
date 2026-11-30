@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # [INPUT]: 依赖 common 的文案指纹、人审与 AIGC 素材校验；依赖 lint_copy 的文案门禁；lark-cli 读飞书文档。
-# [OUTPUT]: 提供 render / sync / approve / approve-aigc / approve-demo 命令。
+# [OUTPUT]: 提供 render / sync / approve / approve-aigc / approve-demo / gate 命令；gate 是 MCP 提交生成前的人审闸门。
 # [POS]: scripts 的人审记录唯一入口。三道人审按顺序：脚本 → AIGC 素材（要用时）→ demo；前一道没过不记后一道。
+#        委托检查（--delegated）单独记原话与证据，不冒充客户看过。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """Render the day's briefs for human review, and read reviewer edits back.
 
@@ -31,7 +32,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import seg_alts, SKILL_DIR, copy_hash, day_briefs, lark_fetch, load_config, out_name, parse_table
 from lint_copy import lint_brief, lint_day, lint_variety, seg_text
-from common import voiced, approval_problem, aigc_problem, aigc_tags
+from common import voiced, approval_problem, aigc_problem, aigc_tags, demo_first, demo_problem, permits_preview
+from common import delivery_name, group_name, video_title
 
 ROLE_CN = {"hook": "钩子", "pain": "痛点", "product": "产品", "selling": "卖点", "effect": "体感", "cta": "CTA"}
 HEAD = ["结构", "店铺 / 产品", "内容方向", "测试卖点", "测试人群", "文案", "和旧稿比", "QC 提醒", "审核"]
@@ -206,7 +208,24 @@ def approve(cfg, run, ids, by, note):
         print(f"✅ {bid} 已记为 {by} 审核通过")
 
 
-def approve_demo(cfg, run, ids, by, note):
+def gate(cfg, run, ids, stage):
+    """MCP 提交生成前的人审闸门：demo 要脚本（和 AIGC 素材）人审，量产还要 demo 人审。任一不过 exit 1。
+    通过的同时打印平台要照抄的名字：脚本标题、分享名、当天分组名。"""
+    blocked, everyone = 0, (day_briefs(run, cfg) if cfg.get("naming") else [])
+    for bid in ids:
+        b = json.loads((run / "briefs" / f"{bid}.json").read_text())
+        why = approval_problem(b) or aigc_problem(b) or (stage == "bulk" and demo_first(cfg, b) and demo_problem(b))
+        if not why and stage == "bulk" and permits_preview(b):
+            why = "只有单条 demo 委托，客户还没审"
+        blocked += bool(why)
+        print(f"⛔ {bid} 不能{'量产' if stage == 'bulk' else '出 demo'}：{why}" if why else f"✅ {bid} 可以{'量产' if stage == 'bulk' else '出 demo'}")
+        if not why and cfg.get("naming"):
+            print(f"   脚本标题：{video_title(cfg, b)}\n   分享名：{delivery_name(cfg, b, everyone)}"
+                  f"\n   分组名：{group_name(cfg, b['date'].replace('-', ''))}")
+    sys.exit(1 if blocked else 0)
+
+
+def approve_demo(cfg, run, ids, by, note, delegated=None):
     """User 11-17 (HC): record that a person watched a brief's demo and said OK; `submit` then makes the bulk.
     Pins the copy the demo was made from, so later copy edits need a new demo."""
     for bid in ids:
@@ -216,8 +235,10 @@ def approve_demo(cfg, run, ids, by, note):
             print(f"❌ {bid} 前一步还没审过（{approval_problem(b) or aigc_problem(b)}），不能记 demo 通过")
             continue
         b["demo_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "copy_hash": copy_hash(b)}
+        if delegated:  # 用户原话委托 Agent 检查后量产：单独记委托，不冒充客户看过
+            b["demo_approval"].update(by="Agent（用户委托）", mode="delegated_check", instruction=delegated, evidence=note)
         p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
-        print(f"✅ {bid} demo 已记为 {by} 审核通过，下一步 clipo_batch.py submit 量产")
+        print(f"✅ {bid} demo 已记为 {by} 审核通过，下一步按 SKILL ⑥ 用 MCP 量产")
 
 
 def approve_aigc(cfg, run, ids, by, note):
@@ -234,12 +255,14 @@ def approve_aigc(cfg, run, ids, by, note):
             continue
         b["aigc_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "tags": tags}
         p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
-        print(f"✅ {bid} AIGC 素材 {tags} 已记为 {by} 审核通过，下一步 clipo_batch.py submit 出 demo")
+        print(f"✅ {bid} AIGC 素材 {tags} 已记为 {by} 审核通过，下一步按 SKILL ⑤ 用 MCP 出 demo")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["render", "sync", "approve", "approve-aigc", "approve-demo"])
+    ap.add_argument("cmd", choices=["render", "sync", "approve", "approve-aigc", "approve-demo", "gate"])
+    ap.add_argument("--stage", choices=["demo", "bulk"], help="gate: 出 demo 还是量产")
+    ap.add_argument("--delegated", help="approve-demo: 用户委托 Agent 检查后量产的原话；--note 写检查证据")
     ap.add_argument("--config", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--doc")
@@ -252,6 +275,12 @@ def main():
         render(cfg, run)
     elif args.cmd == "sync":
         sync(cfg, run, args.doc)
+    elif args.cmd == "gate":
+        if not (args.brief and args.stage):
+            raise SystemExit("gate 要写 --brief 和 --stage demo|bulk")
+        gate(cfg, run, args.brief, args.stage)
+    elif args.cmd == "approve-demo" and args.brief and args.note and args.delegated:
+        approve_demo(cfg, run, args.brief, "Agent", args.note, args.delegated)
     else:
         if not (args.brief and args.by and args.note):
             raise SystemExit(f"{args.cmd} 要写 --brief、--by（审核人）和 --note（审核人原话）")

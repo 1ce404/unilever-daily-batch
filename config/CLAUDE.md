@@ -4,6 +4,7 @@
 品牌配置定义事实、命名与生产参数。
 产品配置定义卖点、机制与画面候选标签。
 common 合并品牌与产品配置，不写平台共享配置。
+命名、音量、BGM 分类、禁用画面与水印字段由 Agent 按 references/mcp-flow.md 写进平台草稿。
 JSON 保持标准语法，不加入可执行代码。
 音色只在产品平台提示词中选择。
 本目录不保存音色名单或配音性别门禁。
@@ -25,4 +26,4 @@ selenium 启用卡审库 review_blocks（references/review-blocks/）。
 文案事实与已审核脚本文字保持原样。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 
-- quality/lux.json：LUX客户制作要求的唯一阈值源，由quality_contract引用，不作为产品读取。
+- quality/lux.json：LUX客户制作要求的唯一阈值源，Agent 按 lux-production-qc 执行时读取，不作为产品读取。

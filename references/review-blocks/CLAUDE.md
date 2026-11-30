@@ -10,10 +10,10 @@
 - qingyang-guide.md: Cyber 已确认的规避写法；写稿和改稿时人工查阅。
 
 读取规则
-- common.review_blocks 读库；维度含文案、医疗混淆、资质、功效、违禁词的给 lint，纯画面的给 aigc_gen。
+- common.review_blocks 读库；维度含文案、医疗混淆、资质、功效、违禁词的给 lint，纯画面的供 AIGC 提示词自查。
 - lint_copy：high 报错，mid / low 提醒；产品 `review_warn_only` 里的短词只提醒，`allow_words` 不拦。
 - brief_card 只打一行高风险类别与指引路径。
-- aigc_gen 对提示词里未否定的画面条目提醒。
+- 写 AIGC 生成提示词前，Agent 对照纯画面条目自查。
 
 更新：用户给新卡审记录时，替换 csv 与 guide；不在 config 重复抄词。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

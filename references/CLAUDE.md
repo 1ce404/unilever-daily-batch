@@ -9,10 +9,11 @@
 CLAUDE.md: 本模块地图，定位规则正文与职责边界。
 aigc-production.md: 人物 AIGC 生产与返工流程；独立源素材组、生成计划与切片绑定。
 aigc-standards.md: AIGC 内容标准；统一标签规则与品牌、产品画面要求。
-clipo-api.md: Clipo Remix REST 契约；建脚本、生成、渲染、复核、分享与透明特效上传和云端验证。
+mcp-flow.md: Clipo Remix MCP 生产步骤；异步规则、建脚本、生成、改写闸门、渲染、审核、交付与 AIGC 素材。
+mcp-gaps.md: MCP 改造需求归档；生成任务查询、续生成、改写原文、建稿、幂等渲染等缺口与现行绕法。
 new-brand.md: 品牌与产品接入路径；配置、平台提示词、范本与品线映射。
-rework.md: 返工与交付命令、明确跳过QC的任务级直接交付、批量节奏与进度沟通。
-review-blocks/: 产品线卡审库（数据）；lint 与 aigc_gen 读取；见 review-blocks/CLAUDE.md。
+rework.md: 返工与交付修订的 MCP 做法、明确跳过QC的任务级直接交付、批量节奏与进度沟通。
+review-blocks/: 产品线卡审库（数据）；lint 读取，AIGC 提示词据此自查；见 review-blocks/CLAUDE.md。
 qc-rules.md: 四层 QC 与规则归属；区分文案校验、人审及平台内容复核；音色选择只归产品平台提示词。
 writing.md: 团队底稿写法；固定卖点复用、开头文案保持差异；画面默认标签随机，用户指定才固定，开头切片可复用。
 

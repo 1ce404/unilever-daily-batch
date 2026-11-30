@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # ---------- 文件契约 ----------
-# [INPUT]: 依赖 common 的配置、范本与卡审库；依赖 lint_copy 的历史文案读取，现读平台写稿规则。
+# [INPUT]: 依赖 common 的配置、范本与卡审库；依赖 lint_copy 的历史文案；读取 $R/platform/ 下 MCP 存下的平台写稿规则。
 # [OUTPUT]: 输出逐 brief 写稿任务卡；说明默认标签随机、用户指定才固定素材。
-# [POS]: scripts 的写稿上下文入口；不代写文案，不写平台对象。
+# [POS]: scripts 的写稿上下文入口；不代写文案，不调平台；平台提示词由 Agent 经 MCP 读取后落盘。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """④ Print one page per brief with everything the agent needs to write it the team's way (references/writing.md).
 
@@ -12,7 +12,7 @@ It does not write copy or call the platform. Per brief it shows:
   the task (direction / selling point / audience) and which part of the script should change because of it,
   the fixed lines (selling-point say, mechanism + CTA) that team scripts reuse,
   the product rules, footage, banned words, a one-line pointer to the product's review-block library (if any),
-  and the platform's own copy rules (video_script_create, required: the card stops when it cannot read them),
+  and the platform's own copy rules (video_script_create saved from MCP to $R/platform/; the card stops without them),
   the meme assigned to it in runs/<day>/hotspots.json, if any,
   team scripts of the same product and direction (gold, plus rows of the team script collection fetched at ①),
   and the openings already used today and in the last days (so this one's opening is new).
@@ -138,19 +138,17 @@ def card(cfg, run, brief, today):
     return "\n".join(out)
 
 
-def platform_rules(cfg, keys):
-    """The copy rules in each product's platform prompt video_script_create (read-only; best effort offline)."""
-    try:
-        import clipo_batch as cb
-        cb.BASE = cfg["clipo"]["base_url"].rstrip("/") + "/api/v1"
-        for k in keys:
-            prompts = {x["prompt_type"]: x for x in cb.api("GET", f"/products/{cfg['products'][k]['clipo_product_id']}/prompts")}
-            p = (prompts.get("video_script_create") or {}).get("prompt") or ""
-            i = p.find("### 分段文案")
-            if i >= 0:
-                cfg["products"][k]["_platform_copy_rules"] = [l.lstrip("- ").strip() for l in p[i:].splitlines()[1:] if l.strip().startswith("-")]
-    except Exception as e:  # 用户 11-24：终稿必须参考平台提示词；读不到就停，不出没有平台规则的卡片
-        raise SystemExit(f"❌ 读不到平台提示词 video_script_create：{str(e)[:120]}\n   终稿要按平台提示词写；修好连接再跑")
+def platform_rules(cfg, run, keys):
+    """读取 Agent 用 MCP get_product_prompts 存下的 video_script_create 原文；缺文件即停，不出没有平台规则的卡片。"""
+    for k in keys:
+        p = Path(run) / "platform" / f"{k}-video_script_create.txt"
+        if not p.exists():  # 用户 11-24：终稿必须参考平台提示词
+            raise SystemExit(f"❌ 缺 {p}\n   先用 MCP get_product_prompts(product_id={cfg['products'][k]['clipo_product_id']}, "
+                             "prompt_type=video_script_create) 读取，把 prompt 原文存到该文件再跑")
+        prompt = p.read_text()
+        i = prompt.find("### 分段文案")
+        if i >= 0:
+            cfg["products"][k]["_platform_copy_rules"] = [l.lstrip("- ").strip() for l in prompt[i:].splitlines()[1:] if l.strip().startswith("-")]
 
 
 def main():
@@ -163,7 +161,7 @@ def main():
     run = Path(args.run)
     today = day_briefs(run, cfg)
     todo = [b for b in today if not args.brief or b["brief_id"] == args.brief]
-    platform_rules(cfg, sorted({b["product_key"] for b in todo}))
+    platform_rules(cfg, run, sorted({b["product_key"] for b in todo}))
     for b in todo:
         print(card(cfg, run, b, today) + "\n")
     print("写完填进 brief 的 segments（每段 role / title / text / alt），再跑 lint_copy.py。")

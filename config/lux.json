@@ -101,7 +101,7 @@
   },
   "clipo": {
     "base_url": "https://clipo-remix.tezign.com",
-    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；submit 把审过的文案逐字交给平台建脚本（其余按产品提示词配），再核对一遍"
+    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；建脚本时把审过的文案逐字写进平台脚本（MCP update_video_script），再读回核对"
   },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "open_questions": [],
@@ -137,7 +137,7 @@
     "秃顶",
     "脱发"
   ],
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（poll 拦）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
+  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
   "_qc_1116_note": "QC 1116 Part1 LUX 1.0：黑色衣服头屑画面不要（banned_footage_words 已有头屑）；不写具体时间（坚持用七天、持久3天）可说「清爽感持续很久」；香味不提「国际大师调制」；结尾引导直播间；性价比 / 拉满 / 第一 / 最是联合利华卡审点（都已在禁用词里）",
   "bgm_volume": 0.2,
   "_bgm_volume_note": "用户 11-19：力士 BGM 太小（平台默认 0.08，口播段峰值 0dB 时背景几乎听不到），提到 0.2",

@@ -3,7 +3,7 @@
   "brand_key": "luxpc",
   "_note": "2026-11-17 新接入：PC-lux 2.0 力士精油香氛沐浴露（竹林青柚 / 墨兰乌木 / 茉莉琥珀）、LUX 3.0 柑橘香氛磨砂沐浴露（佛手柑 / 清甜粉柚 / 鲜亮金桔 / 全香型）。和洗发水 lux 分开：沐浴露按周排产、先出 demo。依据：品线文档 https://tezign.feishu.cn/wiki/MDiuwHukoimr3nkPgJJcQpaQnle、QC 文档 https://tezign.feishu.cn/wiki/LiztwiJAgiioXskaDwOceiMLnDh、QC 定制化标准 Lux-PC / Lux（磨砂沐浴露）",
   "demo_first": true,
-  "_demo_first_note": "QC 文档（https://tezign.feishu.cn/wiki/LiztwiJAgiioXskaDwOceiMLnDh）Part2 By周任务：周一二确认脚本 → 周三四确定 demo → 周五批量成片。submit 先每个脚本出 1 条 demo，review_doc.py approve-demo 后再 submit 量产",
+  "_demo_first_note": "QC 文档（https://tezign.feishu.cn/wiki/LiztwiJAgiioXskaDwOceiMLnDh）Part2 By周任务：周一二确认脚本 → 周三四确定 demo → 周五批量成片。review_doc.py gate 先只放每个脚本 1 条 demo，review_doc.py approve-demo 后再 submit 量产",
   "sources": {
     "schedule": null,
     "recent_scripts": "https://tezign.feishu.cn/wiki/JC0cwK32kilC3bkBVKOcYz2unlx",
@@ -85,7 +85,7 @@
   },
   "clipo": {
     "base_url": "https://clipo-remix.tezign.com",
-    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；submit 把审过的文案逐字交给平台建脚本（其余按产品提示词配），再核对一遍"
+    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；建脚本时把审过的文案逐字写进平台脚本（MCP update_video_script），再读回核对"
   },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "delivery_naming": "TZ-{yy}-{date}-{brand_tag}-{product_short}-brief{n}",
@@ -122,6 +122,6 @@
     "doc_parent_token": null,
     "notify_chat_id": null
   },
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（poll 拦）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
+  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
   "_generate_factor_note": "用户 11-19：之后实际需要多少条就产多少条，不再双倍生成；不够数再用 topup 按缺口补"
 }

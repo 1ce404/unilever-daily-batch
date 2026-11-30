@@ -4,7 +4,7 @@
 本目录定义清扬产品事实与选片候选。
 受众与人物规则只约束文案和画面。
 音色沿用产品平台提示词，不设本地性别门禁。
-clipo_batch 按口播技术词读取 ingredient_footage。
+lint_copy 按口播技术词核对 ingredient_footage。
 候选标签约束检索，不证明源片语义合格。
 质地整段复核记录保存在工作区 run 内。
 

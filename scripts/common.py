@@ -2,8 +2,9 @@
 # [INPUT]: 依赖 Python 标准库读取配置、解析表格与计算文案指纹。
 #          通过 lark-cli 读取飞书文档；读取品牌、产品配置与金标脚本。
 # [OUTPUT]: 提供配置合并、卡审库读取、飞书读取、表格解析、分句与字幕宽度计算。
-#           提供 brief 筛选、文案、AIGC 素材与 demo 人审校验、品牌文件命名；demo 默认对所有品牌开启。
-# [POS]: scripts 的共享规则底座；排期、文案、人审与批量入口依赖它。
+#           提供 brief 筛选、文案、AIGC 素材与 demo 人审校验、单条 demo 委托许可、品牌文件命名；demo 默认开启。
+#           提供平台脚本标题、分享名与分组名（video_title / delivery_name / group_name），MCP 建稿与分享照抄。
+# [POS]: scripts 的共享规则底座；排期、文案与人审命令依赖它。平台操作由 Clipo Remix MCP 完成，本文件不调平台。
 #        人审凭据绑定文案指纹，防止改稿沿用旧批准。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """Shared helpers: config loading, Feishu fetch via lark-cli, HTML-ish table parsing, clause splitting."""
@@ -33,7 +34,7 @@ def load_config(path_or_key):
 
 # ---------- 卡审库（用户 11-24）----------
 # 产品 config 写 "review_blocks": "<库名>" 时启用 references/review-blocks/<库名>.csv。
-# 库是数据，不进 SKILL.md：lint 按它机械拦文案，brief_card 只打一行指引，aigc_gen 按画面条目提醒提示词。
+# 库是数据，不进 SKILL.md：lint 按它机械拦文案，brief_card 只打一行指引；AIGC 提示词按画面条目自查。
 @functools.lru_cache(maxsize=None)
 def _review_rows(name):
     path = SKILL_DIR / "references" / "review-blocks" / f"{name}.csv"
@@ -164,12 +165,21 @@ def copy_hash(brief):
     return hashlib.sha1(body.encode()).hexdigest()[:12]
 
 
+def permits_preview(brief):
+    """用户委托“先做 demo、稍后客户检查”时的单条许可；不是人审通过，不放行量产。"""
+    a = brief.get("demo_production_authorization") or {}
+    return (brief.get("status") == "draft" and brief.get("demo_first", True) is True
+            and not brief.get("approval") and not brief.get("demo_approval")
+            and a.get("mode") == "demo_only_before_review" and a.get("by") == "用户"
+            and isinstance(a.get("instruction"), str) and bool(a["instruction"].strip())
+            and a.get("quantity") == 1 and type(a.get("quantity")) is int
+            and a.get("copy_hash") == copy_hash(brief)
+            and sorted(a.get("ai_tags") or []) == aigc_tags(brief)
+            and a.get("review_pending") is True)
+
+
 def approval_problem(brief):
     """Why this brief may not go to Clipo. Demo-only permission never changes approval."""
-    from checked_batch_authorization import permits_checked_batch
-    if permits_checked_batch(brief):
-        return None
-    from demo_authorization import permits_preview
     if permits_preview(brief):
         return None
     if brief.get("status") != "approved":
@@ -198,10 +208,6 @@ def aigc_tags(brief):
 def aigc_problem(brief):
     """用户 11-22：脚本要用 AIGC 素材时，素材先给人审，通过后才出 demo。None = 可以提交。
     审核凭据记住当时审过的标签；画面计划新增未审的 AI 标签要重新给人看。"""
-    from checked_batch_authorization import permits_checked_batch
-    if permits_checked_batch(brief):
-        return None
-    from demo_authorization import permits_preview
     if permits_preview(brief):
         return None
     tags = aigc_tags(brief)
@@ -219,9 +225,6 @@ def aigc_problem(brief):
 def demo_problem(brief):
     """Why this demo-first brief may not go to bulk yet, or None. Only a person's recorded OK of the demo counts,
     and it must be for the copy the platform script was built from."""
-    from checked_batch_authorization import permits_checked_batch
-    if permits_checked_batch(brief):
-        return None
     a = brief.get("demo_approval") or {}
     if not a.get("by"):
         return "demo 还没人审过（review_doc.py approve-demo）"
@@ -253,3 +256,64 @@ def out_name(cfg, name):
         return name
     stem, dot, ext = name.partition(".")
     return f"{stem}-{cfg['brand_key']}{dot}{ext}"
+
+
+# ---------- 平台命名与改写要求（MCP 建脚本、分享时照抄） ----------
+def video_title(cfg, brief, n=None):
+    """平台脚本标题（n 给了就是单条视频名），按 config naming。"""
+    prod = cfg["products"][brief["product_key"]]
+    fmt = cfg["naming"] if n else cfg["naming"].replace("-V{n:02d}", "")
+    return fmt.format(
+        date=brief["date"].replace("-", "")[4:], brief_no=brief["brief_id"].split("-")[-1], n=n,
+        product=prod["full_name"], selling_point=brief.get("selling_point") or "机制",
+        audience=brief.get("audience") or "通用", direction=brief["direction"].replace("/", "-"))
+
+
+def direction_tags(cfg, brief):
+    """交付名里的二级标签 / 十大类型（用户 11-10），从排期方向匹配；brief 字段优先。"""
+    dt = cfg.get("direction_tags") or {}
+    hit = next((r for r in dt.get("rules", []) if any(m in (brief.get("direction") or "") for m in r["match"])),
+               dt.get("default") or {"video_type": "", "content_type": ""})
+    return {"video_type": brief.get("video_type") or hit["video_type"],
+            "content_type": brief.get("content_type") or hit["content_type"]}
+
+
+def delivery_name(cfg, brief, briefs):
+    """分享名（用户 11-06：TZ-26-1106-LUX-精油香氛-brief1）。brief n 按同日同产品 brief 顺序计数；
+    brief 的 delivery_date / delivery_no 覆盖日期与序号。没有 delivery_naming 时用脚本标题。"""
+    fmt = cfg.get("delivery_naming")
+    if not fmt or brief.get("delivery_legacy_name"):
+        return video_title(cfg, brief)
+    day = lambda b: b.get("delivery_date") or b["date"].replace("-", "")[4:]
+    if brief.get("delivery_no"):
+        n = brief["delivery_no"]
+    else:
+        same = sorted(x["brief_id"] for x in briefs if x["product_key"] == brief["product_key"] and day(x) == day(brief)
+                      and not x.get("delivery_no"))
+        n = same.index(brief["brief_id"]) + 1
+    prod = cfg["products"][brief["product_key"]]
+    tags = direction_tags(cfg, brief)
+    camp = cfg.get("campaign")
+    in_camp = camp and brief.get("date", "") <= camp["until"]
+    clause = re.split(r"[，,。！？!?；;、]", ((voiced(brief.get("segments")) or [{}])[0]).get("text", ""))[0]
+    first = re.sub(r"[^一-鿿A-Za-z0-9]", "", clause)[:5]
+    direction = (brief.get("direction") or "").translate(str.maketrans({"（": "(", "）": ")", "｜": "|", "/": "|"}))
+    name = fmt.format(yy=brief["date"][2:4], yymmdd=brief["date"].replace("-", "")[2:], date=day(brief),
+                      brand_tag=cfg.get("brand_tag", cfg["brand"]),
+                      product_short=prod.get("short_name", brief["product_key"]),
+                      product_naming=prod.get("naming_product", prod.get("short_name", brief["product_key"])),
+                      grams=prod.get("naming_grams") or "（克数待确认）",
+                      naming_code=prod.get("naming_code") or "（产品段待确认）",
+                      campaign=camp["name"] if in_camp else "", video_type=tags["video_type"],
+                      content_type=tags["content_type"], keyword=first, n=n,
+                      brief_no=int(re.sub(r"\D", "", brief["brief_id"].split("-")[-1]) or 0), direction=direction)
+    return re.sub(r"--+", "-", name)
+
+
+def group_name(cfg, day):
+    """当天交付分组名（day = YYYYMMDD），按 config delivery_group_naming。"""
+    camp = cfg.get("campaign")
+    in_camp = camp and f"{day[:4]}-{day[4:6]}-{day[6:8]}" <= camp["until"]
+    return re.sub(r"--+", "-", cfg.get("delivery_group_naming", "{date}-{brand_tag}").format(
+        yy=day[2:4], yymmdd=day[2:8], date=day[4:8], brand_tag=cfg.get("brand_tag", cfg["brand"]),
+        campaign=camp["name"] if in_camp else ""))
