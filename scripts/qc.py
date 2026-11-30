@@ -137,14 +137,17 @@ def main():
     ap.add_argument("--config", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--brief")
+    ap.add_argument("--key",action="append",help="Check only exact current owned video keys; no approval waiver")
     args = ap.parse_args()
     cfg = load_config(args.config)
     cb.CFG, cb.BASE = cfg, cfg["clipo"]["base_url"].rstrip("/") + "/api/v1"
     st = cb.State(args.run)
     briefs = {b["brief_id"]: b for b in cb.load_briefs(args.run, args.brief)}
+    if args.key:
+        if len(args.key)!=len(set(args.key)) or any(k not in st.videos or st.videos[k]["brief_id"] not in briefs for k in args.key):raise RuntimeError("QC key scope mismatch")
     rows, bad = [], 0
     for bid, b in sorted(briefs.items()):
-        vids = [(k, v) for k, v in sorted(st.videos.items()) if v["brief_id"] == bid and v.get("stage") == "done"]
+        vids = [(k, v) for k, v in sorted(st.videos.items()) if v["brief_id"] == bid and v.get("stage") == "done" and (not args.key or k in args.key)]
         for k, v in vids:
             cut = cb.api("GET", f"/video-cuts/{v['cut_id']}")
             v["qc_issues"] = cut_checks(b, cut["draft"], v.get("voice") or (cut.get("random_result") or {}).get("tts_speaker_id"))

@@ -153,6 +153,21 @@ def frame_main(draft, changes):
     return result
 
 
+def reconcile_reports(video,draft,brief,key,preflight,assignment):
+    """Refresh structural records from a validated same-cut repair, never visual pass."""
+    from caption_segmentation import signature
+    if json.loads(json.dumps(signature(draft)))!=preflight['actual_signature']:
+        raise RuntimeError('Repaired caption preflight differs from actual draft')
+    from production_diversity import actual_report
+    report=actual_report(draft,brief,key)
+    if report['errors']:raise RuntimeError('Repaired source plan mismatch: '+str(report['errors']))
+    video['caption_segmentation_report']=copy.deepcopy(preflight)
+    video['production_diversity_report']=report
+    if assignment:video['subtitle_modes_assignment']=copy.deepcopy(assignment)
+    # This is structural evidence only. The current output still needs actual
+    # visual sampling and its own technical report after a new render.
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--config', required=True)
@@ -160,6 +175,7 @@ def main():
     p.add_argument('--production-skill', required=True)
     p.add_argument('--plan', required=True)
     p.add_argument('--dry-run', action='store_true')
+    p.add_argument('--reconcile-only',action='store_true',help='Refresh verified existing repair reports, no API mutation or render')
     a = p.parse_args()
     root = Path(a.run).resolve()
     snapshot = Path(a.production_skill).resolve()
@@ -230,19 +246,26 @@ def main():
             raise RuntimeError('Caption repair gate '+key+': '+str(issues))
         sig = td.digest(stable_media(draft))
         prepared.append((key, cut, draft, sig, assignment))
-    budget = {'plan': plan, 'hashes': {k:s for k,c,d,s,m in prepared}, 'TTS': 0, 'new_videos': 0, 'rerenders':len(prepared)}
+    budget = {'plan': plan, 'hashes': {k:s for k,c,d,s,m in prepared}, 'TTS': 0, 'new_videos': 0, 'rerenders':0 if a.reconcile_only else len(prepared)}
     if a.dry_run:
         td.save(out/'budget.json', {**budget, 'at': time.time()})
-        print('DRY-RUN',len(prepared),'same-cut caption rerenders, 0 TTS, 0 new videos')
+        print('DRY-RUN',budget['rerenders'],'same-cut caption rerenders, 0 TTS, 0 new videos')
         return
     prior = td.load(out/'budget.json')
     if time.time()-prior['at'] > 3600 or {k:prior[k] for k in budget} != budget:
         raise RuntimeError('Missing exact recent caption repair dry-run')
     for key, cut, draft, sig, assignment in prepared:
+        v=st.videos[key]
         receipt = out/(key+'-'+sig[:16]+'.json')
         if receipt.exists():
-            print(key, 'reuse existing render receipt; no resubmit')
+            job=td.load(receipt)
+            if v.get('render_job')!=job['job_id'] or stable_media(cut['draft'])!=stable_media(draft):raise RuntimeError('Existing repair is no longer current')
+            reconcile_reports(v,cut['draft'],briefs[v['brief_id']],key,td.load(out/(key+'-caption-preflight.json')),assignment)
+            v['qc_issues']=cut_checks(briefs[v['brief_id']],cut['draft'],v.get('voice'))
+            st.save()
+            print(key, 'verified current repair reports; no resubmit',flush=True)
             continue
+        if a.reconcile_only:raise RuntimeError('No existing current repair receipt; refusing render')
         before = out/(key+'-before.json')
         if before.exists():
             raise RuntimeError('Uncertain previous repair; inspect before retrying '+key)
@@ -256,7 +279,7 @@ def main():
         job = cb.api('POST', '/render-jobs', {'spec':back['draft'], 'cut_id':cut['id'], 'options':{'codec':'h264','quality':'high','scale':1}, 'idempotency_key':'caption-repair-'+cut['id']+'-'+sig[:16]}, tries=1)
         td.save(receipt, job)
         v = st.videos[key]
-        if assignment:v['subtitle_modes_assignment']=assignment
+        reconcile_reports(v,back['draft'],briefs[v['brief_id']],key,td.load(out/(key+'-caption-preflight.json')),assignment)
         v.update(render_job=job['job_id'], stage='rendering', ai_review=None, ai_reason=None, qc_issues=[], quality_facts=cut_facts(back['draft']), caption_repair=str(receipt))
         for field in ('object_key','error','last_error','media_qc','visual_review','review_waived'):
             v.pop(field, None)
