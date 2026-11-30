@@ -28,7 +28,7 @@ def effect_template(eid,run):
   save(Path(run)/'clipo/effect-cache-reuse'/('effect-'+eid+'.json'),{'id':eid,'cache':str(cache.resolve()),'sha256':hashlib.sha256(cache.read_bytes()).hexdigest(),'reason':'native template removed; exact previously fetched code retained','at':time.time()})
   return item
 
-def fit_source_count(ordered,used,length,minimum,cfg,fps):
+def fit_source_count(ordered,used,length,minimum,cfg,fps,margin=4):
  """Fit reviewed, original-speed windows by adding genuine shots, never looping a short source."""
  for count in range(max(1,minimum),len(ordered)+1):
   chosen=set(used)
@@ -36,7 +36,7 @@ def fit_source_count(ordered,used,length,minimum,cfg,fps):
    frames=length//count+(j<length%count);pick=None
    for m in ordered:
     path=urlparse(m['object_url']).path;available=math.floor((m['end_ms']-m['begin_ms'])*fps/1000);window=(cfg.get('source_highlight_windows') or {}).get(path.rsplit('/',1)[-1],{});start=math.ceil(window.get('start_seconds',0)*fps);end=min(available,math.floor(window.get('end_seconds',available/fps)*fps))
-    if path not in chosen and end-start>=frames+4:pick=path;break
+    if path not in chosen and end-start>=frames+margin:pick=path;break
    if pick is None:break
    chosen.add(pick)
   else:return count
@@ -146,7 +146,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
    approved=(not approval_problem(authorization_brief) and not demo_problem(authorization_brief) and not aigc_problem(authorization_brief) and key.startswith(authorization_brief['brief_id']+'-V') and 2<=int(key.rsplit('-V',1)[1])<=authorization_brief['quantity'])
    if not (delegated or approved) or any(b.get(k)!=authorization_brief.get(k) for k in ['brief_id','product_key']) or aigc_tags(b)!=aigc_tags(authorization_brief):raise RuntimeError('Batch source permission mismatch')
   if ai_role and (not approved_ai or aigc_problem(material_brief)):raise RuntimeError('AI source needs human approval or exact delegated production permission')
-  meta=[x for x in library if set(tag)&set(x.get('tags',[])) and ((x.get('ai_generated') and x['id'] in approved_ai) if ai_role else (not x.get('ai_generated') and x.get('review_result')=='pass')) and x.get('object_url') and x['object_url'].split('?')[0].rsplit('/',1)[-1] not in (cfg.get('banned_footage_files') or {}) and not any(w in x.get('description','') for w in cb.banned_words_for(b['product_key']))];rng.shuffle(meta)
+  meta=[x for x in library if (ai_role or set(tag)&set(x.get('tags',[]))) and ((x.get('ai_generated') and x['id'] in approved_ai) if ai_role else (not x.get('ai_generated') and x.get('review_result')=='pass')) and x.get('object_url') and x['object_url'].split('?')[0].rsplit('/',1)[-1] not in (cfg.get('banned_footage_files') or {}) and not any(w in x.get('description','') for w in cb.banned_words_for(b['product_key']))];rng.shuffle(meta)
   valid={x['id'] for x in meta}
   if allocation is not None:
    chosen=allocation.get(s['id']) or []
@@ -155,7 +155,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
   else:
    preferred=[by_path.get(urlparse(x['props']['src']).path) for x in base];ordered=[x for x in preferred if x and x['id'] in valid]+meta
   count=(1 if ai_role or hook_rule and (i==1 or s.get('role')=='product') else (max(1,math.ceil(length/60)) if hook_rule else max(len(base),math.ceil(length/60))));cursor=begin
-  if allocation is not None:count=fit_source_count(ordered,used,length,1,cfg,fps)
+  if allocation is not None:count=fit_source_count(ordered,used,length,1,cfg,fps,0 if intro and i==0 else 4)
   for j in range(count):
    frames=length//count+(j<length%count);pick=None
    for m in ordered:
