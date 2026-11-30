@@ -315,6 +315,18 @@ def copies(a,cfg):
  (out/(a.brief+'-实际文案.md')).write_text('\n\n'.join('### '+x['key']+'\n\n'+x['copy'] for x in rows))
  print(a.brief,'collected',len(rows),'unique actual copy',len({x['copy_hash'] for x in rows if x['copy']}),'prepared',sum(bool(x['actual_person_groups']) for x in rows),'actual groups',people,'report',str(out/(a.brief+'-实际文案.md')))
 
+def title_sound_plan(draft,catalog,palette,key):
+ from quality_contract import upper_titles
+ ids=palette.get('sound_ids') or [];note=palette.get('review_note');byid={r['id']:r for r in catalog}
+ if len(set(ids))<3 or not note or any(s not in byid for s in ids):raise RuntimeError('Current reviewed title sound palette missing')
+ fps=draft['composition']['fps'];end=draft['composition']['durationInFrames'];offset=int(key.rsplit('-V',1)[1])-1;plan=[]
+ for i,clip in enumerate(upper_titles(draft)):
+  sid=ids[(offset+i)%len(ids)];length=min(16,math.floor(float(byid[sid]['duration'])*fps),end-clip['from'])
+  if length<1:raise RuntimeError('Title entry sound outside actual timeline')
+  plan.append({'role':'cta' if clip['id'].split('-')[0]==str(palette.get('cta_segment_id','6')) else 'title_entry','sound_id':sid,'from':clip['from'],'startFrom':0,'durationInFrames':length,'volume':.10,'review_note':note+'; actual title '+clip['id']})
+ if not plan:raise RuntimeError('No actual upper titles for event plan')
+ return plan
+
 def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None):
  td.cb=api_module;cb.CFG=api_module.CFG;cb.BASE=api_module.BASE;cfg=api_module.CFG;root=st.path.parent.parent;assets=root/'task-bulk';plan=read(assets/(b['brief_id']+'-budget.json'))
  validate_budget(repair_budget or plan,key,time.time())
@@ -337,6 +349,8 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  if ref:
   v['native_platform_texts_before_override']=got;got=approved_copy_variants(b,key,plan,ref);v['texts']=got;v['whole_voice_copy_source']={'source':'Agent-reviewed batch rewrite of approved mother script','file':ref['path'],'sha256':td.digest(got)}
  if len(got)!=len(b['segments']):raise RuntimeError('Missing actual per-video native rewrite')
+ if cfg.get('task_bulk_title_sound_palette'):
+  v['sound_effect_plan']=title_sound_plan(draft,read(root/'clipo/task-inventory/sfx.json'),cfg['task_bulk_title_sound_palette'],key)
  from lint_copy import lint_text,lint_script
  from common import voiced
  prod=cfg['products'][b['product_key']];issues=[m for t in got for level,m in lint_text(t,cfg,prod) if level=='error']+[m for level,m in lint_script(got,voiced(b['segments']),b,cfg,prod) if level=='error']

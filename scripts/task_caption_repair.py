@@ -211,7 +211,7 @@ def main():
     out = root/'caption-repair'/plan['revision']
     out.mkdir(parents=True, exist_ok=True)
     prepared = []
-    libraries = {};mode_policies={}
+    libraries = {};mode_policies={};sound_meta={};sound_catalog=None
     for key in plan['keys']:
         v = st.videos[key]
         if v.get('customer_rework_required') or v['brief_id'] not in set(cfg.get('task_native_bulk_briefs') or ('1126-L02', '1126-L03')) or key.endswith('V01'):
@@ -239,6 +239,15 @@ def main():
         else:assignment=None
         from subtitle_highlight import policy_for_product,apply_draft as highlight_draft
         if policy_for_product(pid):draft=highlight_draft(draft,policy_for_product(pid))
+        palette=plan.get('title_sound_palette')
+        if palette:
+            from sound_events import live_catalog,apply_plan,inspect as sound_report
+            from task_bulk import title_sound_plan
+            if sound_catalog is None:sound_catalog=live_catalog(cb.api)
+            events=title_sound_plan(draft,sound_catalog,palette,key)
+            draft,notes=apply_plan(draft,events,sound_catalog);report=sound_report(draft,sound_catalog,notes)
+            if report['errors']:raise RuntimeError('Title sound repair gate: '+str(report['errors']))
+            sound_meta[key]={'plan':events,'notes':notes,'report':report}
         if caption_enabled(product.get('clipo_product_id')):
             td.save(out/(key+'-caption-preflight.json'),preflight_existing(draft,terms_for(product.get('clipo_product_id'),product,brief,cfg),cb.fetch_file))
         issues = cut_checks(briefs[v['brief_id']], draft, v.get('voice'))
@@ -274,6 +283,8 @@ def main():
                 or stable_media(cut['draft'])!=stable_media(draft)):
                 raise RuntimeError('Current repair provenance mismatch')
             receipt=prior_receipt
+        if key in sound_meta:
+            v['sound_effect_plan']=sound_meta[key]['plan'];v['sound_event_notes']=sound_meta[key]['notes'];v['sound_event_report']=sound_meta[key]['report']
         if receipt.exists():
             job=td.load(receipt)
             if v.get('render_job')!=job['job_id'] or stable_media(cut['draft'])!=stable_media(draft):raise RuntimeError('Existing repair is no longer current')

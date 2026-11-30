@@ -61,3 +61,12 @@ class TitleAdapterTest(unittest.TestCase):
    with self.assertRaises(RuntimeError):title_template_instance(item,{'text':'柔顺亮泽'},cfg)
 
 if __name__=='__main__':unittest.main()
+
+
+class ActualTitleSoundPlanTest(unittest.TestCase):
+ def test_all_three_actual_title_entries_have_separate_rotating_events(self):
+  from task_bulk import title_sound_plan
+  draft={'composition':{'fps':30,'durationInFrames':300},'clips':[{'id':str(i)+'-x0','trackId':'effect','from':f,'props':{'params':{'text':'花字'}}} for i,f in [(3,60),(4,120),(6,240)]]}
+  catalog=[{'id':str(i),'duration':1} for i in range(3)];palette={'sound_ids':['0','1','2'],'review_note':'user-reviewed demo sound assets; picture alignment checked'}
+  one=title_sound_plan(draft,catalog,palette,'B-V02');two=title_sound_plan(draft,catalog,palette,'B-V03')
+  self.assertEqual([r['from'] for r in one],[60,120,240]);self.assertEqual(one[-1]['role'],'cta');self.assertNotEqual(one[-1]['sound_id'],two[-1]['sound_id']);self.assertTrue(all(r['volume']==.1 for r in one))
