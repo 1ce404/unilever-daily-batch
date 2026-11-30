@@ -16,6 +16,11 @@ def norm(s):return re.sub(r'[^\w\u4e00-\u9fff]','',s)
 def digest(x):return hashlib.sha256(json.dumps(x,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
 def load(p):return json.loads(Path(p).read_text())
 
+def caption_text(text,cfg):
+ if cfg.get('caption_end_punctuation')=='omit':
+  return re.sub(r'[，。！？；：、,.!?;:]+$','',text.strip())
+ return text
+
 def effect_template(eid,run):
  try:return cb.api('GET','/resource/remotion-effect-template/'+eid)
  except RuntimeError as exc:
@@ -178,7 +183,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
   main[0]['props'].update(volume=1,muted=False)
  caption=next(x for x in d['clips'] if x['trackId']=='overlay');style=copy.deepcopy(caption['props']);style.pop('text',None);style.update(font_size=36,top=78);native=[]
  for i,c in enumerate(cues):
-  props={**style,'text':c['text']};hi=cfg.get('caption_highlights') or {}
+  props={**style,'text':caption_text(c['text'],cfg)};hi=cfg.get('caption_highlights') or {}
   for rule in hi.get('rules',[]):
    if any(word in c['text'] for word in rule['terms']):props['text_color']=rule['color'];break
   native.append({**copy.deepcopy(caption),'id':'s'+c['segment']+'-'+str(i),'from':c['start'],'durationInFrames':c['end']-c['start'],'transitionIn':None,'transitionOut':None,'motion':None,'props':props})
@@ -277,6 +282,7 @@ def main():
   draft=copy.deepcopy(cut['draft']);save(out/('patch-before-'+digest(draft)[:12]+'.json'),cut)
   for x in draft['clips']:
    if x['trackId']=='overlay':
+    x['props']['text']=caption_text(x['props']['text'],cfg)
     for rule in (cfg.get('caption_highlights') or {}).get('rules',[]):
      if any(term in x['props']['text'] for term in rule['terms']):x['props']['text_color']=rule['color'];break
    if x['trackId']=='voiceover':

@@ -337,7 +337,9 @@ def prepare(api_module,st,b,v,key,cut,d,repair_revision=None,repair_budget=None)
  cfg={**cfg,'source_highlight_windows':{**cfg.get('source_highlight_windows',{}),**allocation['plan'].get('source_windows',{})}}
  from caliber_voices import native_choice
  choice=native_choice(script,cfg['products'][b['product_key']]['clipo_product_id'],key,b)
- voice,speed=choice if choice else (script['config']['tts']['voices'][i%len(script['config']['tts']['voices'])],1.4)
+ voice,speed=choice if choice else (script['config']['tts']['voices'][i%len(script['config']['tts']['voices'])],float(script['config']['tts'].get('speech_rate',1.4)))
+ banned=cfg.get('customer_voice_exclusions') or {}
+ if voice['voice_type'] in banned.get('voice_types',[]):raise RuntimeError('User banned this bulk narrator')
  v['voice_synthesis_parameters']={'voice_type':voice['voice_type'],'speed_ratio':speed,'evidence':str(work/'tts-intent.json')}
  body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=work/'tts.json';intent=work/'tts-intent.json'
  if receipt.exists():

@@ -101,7 +101,11 @@ def fit_native_effect_instances(draft,transforms):
                 named=re.search(r'export\s+(?:const|function)\s+([A-Za-z_$][\w$]*)',code)
                 if not named or len(re.findall(r'\bexport\b',code))!=1:raise RuntimeError('Native effect export cannot be safely wrapped')
                 component=named.group(1);code=code[:named.start()]+code[named.start():].replace('export ','',1)
-        if component=='Composition':raise RuntimeError('Native Composition export needs an explicit adapter')
+        if component=='Composition':
+            if rule.get('allow_composition_adapter') is not True or len(re.findall(r'\bComposition\b',code))!=1:
+                raise RuntimeError('Native Composition export needs an explicit adapter')
+            code=re.sub(r'\bComposition\b','BoundNativeComposition',code,count=1)
+            component='BoundNativeComposition'
         transform=f'translate({x}px, {y}px) scale({scale})'
         wrapper='\nexport const Composition = (props) => React.createElement("div", {style: {position: "absolute", inset: 0, transform: '+json.dumps(transform)+', transformOrigin: "50% 0%", pointerEvents: "none"}}, React.createElement('+component+', props));\n'
         c['props']['code']=code+wrapper

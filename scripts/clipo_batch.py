@@ -1097,6 +1097,10 @@ def prepare_draft(st, b, v, key, cut):
         issues = pool_issues(d, subtitle_pool, key)
         if issues:
             raise RuntimeError('；'.join(issues))
+    if CFG.get('caption_end_punctuation')=='omit':
+        from task_demo import caption_text
+        for clip in d.get('clips',[]):
+            if clip.get('trackId')=='overlay':clip['props']['text']=caption_text(clip['props']['text'],CFG)
     from subtitle_modes import live_policy_for_product, apply_draft as modes_draft
     modes_policy = live_policy_for_product(product.get('clipo_product_id'), api)
     if modes_policy:
