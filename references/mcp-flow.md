@@ -7,7 +7,8 @@
 - 写工具只返回 id。按 id 读回到终态：`success` / `failed`。`pending` / `running` 只等，不重提。
 - 提交前在 `$R/mcp/<brief_id>.json` 写意图：工具、参数摘要、条数、时间。返回后补上 id。续跑先读这份记录。
 - 结果不确定（超时、断线）时先读回。读回找不到就停下报告，不重复提交。
-- 读整批状态：`list_video_cuts(product_id, limit=100)` 翻页一次，按 `script_id` 过滤。不逐条调 `get_video_cut` 轮询。
+- 读整批状态：`list_video_cuts(product_id, limit=100)` 读第 1–2 页（列表大致按时间倒序，新批次在前），按 `script_id` 过滤。不逐条调 `get_video_cut` 轮询；带草稿的 `get_video_cut` 每条只在出片后读一次。
+- 提交是异步的：同品牌所有 brief 一轮全部提交，不等上一个完成。出片时间由平台决定，Agent 只负责轮询和推进下一步。
 - `output_url`、`video_url`、`cover_url` 是现签地址，过期重读，不保存为长期链接。
 
 ## ② 写稿前读平台规则
