@@ -132,3 +132,6 @@ production_diversity.py/sku_diversity_sync.py: 用户2026-11-30确认至少4种�
 单条demo差异计划限当前V01；task_demo的demo_original_openings保留有源证据的开场原声，正文TTS单独接入。
 
 任务批量适配花字保存逐clip的当前模板原码与适配后源码SHA，供最终来源闸门核对；进度详情展示待处理草稿的实际last_error，不把已配音误称已渲染。
+
+
+task_batch_revoice.py：客户明确整批重做时，按精确当前cut/render清单一次预算整篇TTS和同cut渲染；每条保留叙述标点、统一实际speed_ratio，字幕独立按完整词组去句末标点。保留AI、原生包装与所有旧收据；无新视频或AI，TTS意图不确定不重试。
