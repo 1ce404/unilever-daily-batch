@@ -18,7 +18,12 @@ def source(url):
     return p.netloc.lower()+unquote(p.path)  # Signed-query renewal is not a different sound.
 
 def signature(d):
-    result={c['id']:hashlib.sha256(json.dumps(c,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    def stable_clip(c):
+        value=copy.deepcopy(c)
+        if value.get('props',{}).get('src'):
+            value['props']['src']=value['props']['src'].split('?',1)[0]
+        return value
+    result={c['id']:hashlib.sha256(json.dumps(stable_clip(c),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
             for c in d.get('clips',[]) if c.get('trackId') in TRACKS}
     result['@tracks']=hashlib.sha256(json.dumps([t for t in d.get('tracks',[]) if t.get('id') in TRACKS],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     return result
