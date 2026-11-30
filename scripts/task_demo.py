@@ -84,10 +84,44 @@ def continuous_demo_hook(main,sources,rule,fps,key):
   result.append(x);prior=next(z for z in sources if z['clip']==x['id']);records.append(dict(prior,startFrom=x['props']['startFrom'],used_frames=x['durationInFrames']))
  return result,records
 
+def original_opening(cfg, brief, key, fps):
+    """Bind a bounded demo to observed original dialogue and exact source evidence."""
+    rule = (cfg.get('demo_original_openings') or {}).get(key)
+    if not rule:
+        return None
+    from demo_authorization import permits_preview, preview_ai_ids
+    if not permits_preview(brief):
+        raise RuntimeError('Original dialogue opening requires current demo permission')
+    evidence = Path(rule['evidence_path'])
+    frames = rule['durationInFrames']
+    if (rule['segment_id'] not in preview_ai_ids(brief, cfg, key)
+            or type(frames) is not int or not 0 < frames <= 6 * fps
+            or not evidence.is_file()
+            or hashlib.sha256(evidence.read_bytes()).hexdigest() != rule['evidence_sha256']):
+        raise RuntimeError('Original opening source or evidence changed')
+    cues = rule.get('cues') or []
+    if ''.join(norm(x['text']) for x in cues) != norm(brief['segments'][0]['text']):
+        raise RuntimeError('Original opening captions differ from current script')
+    if any(not 0 <= x['from'] < x['from'] + x['durationInFrames'] <= frames for x in cues):
+        raise RuntimeError('Original opening cue exceeds its observed interval')
+    return rule
+
+
+def spoken_segments(cfg, brief, key):
+    return brief['segments'][1:] if original_opening(cfg, brief, key, 30) else brief['segments']
+
+
 def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=None):
  from caption_segmentation import terms_for
  product=(cfg.get('products') or {}).get(b.get('product_key'),{})
- d=copy.deepcopy(cut['draft']);fps=d['composition']['fps'];total,bounds,cues=timing(tts,b['segments'],fps,terms_for(product.get('clipo_product_id'),product,b,cfg));original=sorted([x for x in d['clips'] if x['trackId']=='main'],key=lambda x:x['from']);oldbounds=[];groups={}
+ d=copy.deepcopy(cut['draft']);fps=d['composition']['fps'];intro=original_opening(cfg,b,key,fps)
+ rows=b['segments'][1:] if intro else b['segments']
+ total,bounds,cues=timing(tts,rows,fps,terms_for(product.get('clipo_product_id'),product,b,cfg))
+ if intro:
+  offset=intro['durationInFrames'];total+=offset;bounds=[0]+[offset+x for x in bounds]
+  cues=[dict(c,start=c['start']+offset,end=c['end']+offset) for c in cues]
+  cues=[dict(text=c['text'],start=c['from'],end=c['from']+c['durationInFrames'],segment=b['segments'][0]['id']) for c in intro['cues']]+cues
+ original=sorted([x for x in d['clips'] if x['trackId']=='main'],key=lambda x:x['from']);oldbounds=[];groups={}
  for s in b['segments']:
   group=[x for x in original if x['id'].split('-')[0]==s['id']]
   if not group:raise RuntimeError('No native main shots for segment '+s['id'])
@@ -127,7 +161,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
    for m in ordered:
     path=urlparse(m['object_url']).path;available=math.floor((m['end_ms']-m['begin_ms'])*fps/1000)
     window=(cfg.get('source_highlight_windows') or {}).get(path.rsplit('/',1)[-1],{});safe_start=math.ceil(window.get('start_seconds',0)*fps);safe_end=min(available,math.floor(window.get('end_seconds',available/fps)*fps))
-    if path in used or safe_end-safe_start<frames+4:continue
+    if path in used or safe_end-safe_start<frames+(0 if intro and i==0 else 4):continue
     pick=m;break
    if not pick:raise RuntimeError('Insufficient original-speed unique source windows '+s['id'])
    path=urlparse(pick['object_url']).path;used.add(path);x=copy.deepcopy(base[min(j,len(base)-1)]);x.update(id=s['id']+'-'+str(j),**{'from':cursor,'durationInFrames':frames,'motion':None,'transitionIn':base[0].get('transitionIn') if j==0 else None,'transitionOut':None})
@@ -140,6 +174,8 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
   allowed=permits_preview(b) if authorization_brief is None else (not demo_problem(authorization_brief) or permits_checked_batch(authorization_brief))
   if not allowed:raise RuntimeError('Continuous hook lacks current demo or batch permission')
   main,sources=continuous_demo_hook(main,sources,hook_rule,fps,key)
+ if intro:
+  main[0]['props'].update(volume=1,muted=False)
  caption=next(x for x in d['clips'] if x['trackId']=='overlay');style=copy.deepcopy(caption['props']);style.pop('text',None);style.update(font_size=36,top=78);native=[]
  for i,c in enumerate(cues):
   props={**style,'text':c['text']};hi=cfg.get('caption_highlights') or {}
@@ -160,6 +196,7 @@ def build(b,cut,tts,script,library,cfg,key,allocation=None,authorization_brief=N
    if x['component']=='RemotionClip':validate_code(x['props']['code']);x['durationInFrames']=min(x['durationInFrames'],round(2.2*fps))
   if x['durationInFrames']>0:extras.append(x)
  voice=copy.deepcopy(next(x for x in d['clips'] if x['trackId']=='voiceover'));voice.update(id='voice-continuous',**{'from':0,'durationInFrames':total});voice['props'].update(src=tts['audio_url'],startFrom=0,playbackRate=1,volume=1)
+ if intro:voice.update(**{'from':intro['durationInFrames'],'durationInFrames':total-intro['durationInFrames']})
  d['clips']=main+native+[voice]+extras;d['composition']['durationInFrames']=total
  if (cfg.get('watermark') or {}).get('add',True) and any(all(t.startswith('AI-') for t in s['visual_tags']) for s in b['segments']):
   from footage_qc import with_watermark
@@ -193,7 +230,7 @@ def main():
   from caliber_voices import native_choice
   choice=native_choice(script,cfg['products'][b['product_key']]['clipo_product_id'],key,b,a.voice_index)
   voice,speed=choice if choice else (script['config']['tts']['voices'][a.voice_index if a.voice_index is not None else (3 if a.brief.endswith('02') else 6)],1.4)
-  spoken=''.join(s['text'] for s in b['segments']);body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=out/'voice-budget.json'
+  spoken=''.join(s['text'] for s in spoken_segments(cfg,b,key));body={'text':spoken,'voice':{'platform':voice['platform'],'voice_type':voice['voice_type'],'resource_id':voice['config']['resource_id'],'speed_ratio':speed},'force':False};receipt=out/'voice-budget.json'
   if a.dry_run:save(receipt,{'body':body,'at':time.time(),'count':1});print('DRY-RUN',key,'1 continuous native TTS',voice['voice_type'],'speed',speed);return
   if (out/'tts.json').exists():
    if load(out/'voice-intent.json')!=body:raise RuntimeError('Voice changed; use a new explicit revision')

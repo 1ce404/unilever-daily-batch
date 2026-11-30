@@ -75,12 +75,18 @@ def distribution_issues(records,quantity,opening_exception=None):
     elif len(sequences)!=len(set(sequences)):out.append('同brief有整条画面组合照搬，不能仅靠包装或换字算不同成片')
     return out
 
+def effective_quantity(brief):
+    from demo_authorization import permits_preview
+    return 1 if permits_preview(brief) else int(brief['quantity'])
+
 def plan_issues(brief,pid):
     if not enabled(pid):return []
     try:review=read_review(brief);exception=opening_reuse(brief)
     except RuntimeError as e:return [str(e)]
     if review.get('material_shortage'):return ['素材不足：'+str(review['material_shortage'])+'；先确认是否AI补素材，不靠重复凑数或直接补产']
-    plan=review.get('videos') or {};q=int(brief['quantity']);records=[]
+    plan=review.get('videos') or {};q=effective_quantity(brief);records=[]
+    if q == 1 and effective_quantity(brief) != int(brief['quantity']) and set(plan) != {brief['brief_id']+'-V01'}:
+        return ['单条demo许可仅支持当前brief的V01计划']
     if len(plan)!=q:return ['需先为排期全部%d条记录开头、正文、结尾及包装分配；现%d条'%(q,len(plan))]
     for key,row in plan.items():
         groups=row.get('visual_groups') or []
@@ -116,7 +122,7 @@ def actual_report(d,brief,key):
 def prepare(d,brief,v,key,st=None):
     report=actual_report(d,brief,key)
     peers=[x['production_diversity_report']['facts'] for k,x in (st.videos.items() if st else []) if k!=key and x.get('brief_id')==brief['brief_id'] and x.get('production_diversity_report') and not x.get('customer_rework_required') and x.get('stage')!='failed']
-    report['errors']+=distribution_issues(peers+[report['facts']],int(brief['quantity']),opening_reuse(brief))
+    report['errors']+=distribution_issues(peers+[report['facts']],effective_quantity(brief),opening_reuse(brief))
     if report['errors']:raise RuntimeError('；'.join(report['errors']))
     v['production_diversity_report']=report
     return report
@@ -127,7 +133,7 @@ def batch_issues(brief,videos,cfg):
     reports=[v.get('production_diversity_report') for _,v in videos]
     if not any(reports) and not brief.get('diversity_review'):return []  # Historical deliveries are not reclassified.
     if any(r is None or r.get('errors') for r in reports):return ['整组素材/包装差异化实际记录缺失或有未解决问题']
-    return distribution_issues([r['facts'] for r in reports],int(brief['quantity']),opening_reuse(brief))
+    return distribution_issues([r['facts'] for r in reports],effective_quantity(brief),opening_reuse(brief))
 
 if __name__=='__main__':
     import argparse

@@ -128,3 +128,5 @@ bgm_policy.py: 2026-11-30全51SKU按用户分类选BGM，caliber仅清扬专用�
 caliber_voices.py/caliber_voice_sync.py: 用户2026-11-30最终限定仅caliber长期加入并优先直率英子2.0和译制片男2.0，实际1.2倍、无到期。Core男女声要求保留、Cyber不变；新建任务/手动配置校验、native demo/bulk实际请求和QC接入，原有候选有具体原因可回退。仅3份提示词更新，另3个清扬产品对比不变，见references/caliber-voices.md。
 
 production_diversity.py/sku_diversity_sync.py: 用户2026-11-30确认至少4种并覆盖整片；51SKU单片实际源/近似分组去重，整组开头/正文组合/结尾/包装至少4且均衡，完整画面序列不照搬。计划前容量不足先确认AI，禁止自动凑数；opening_reuse_authorization仅按明确原话、brief及指定视觉组放行开头。模块接提交/补量/建脚本/prepare/手动配置/原生demo/bulk/交付检查，需真实预览证据，不冒充视觉自动判重。见references/production-diversity.md。
+
+单条demo差异计划限当前V01；task_demo的demo_original_openings保留有源证据的开场原声，正文TTS单独接入。
