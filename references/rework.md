@@ -4,18 +4,18 @@
 
 | 场景 | MCP 做法 |
 |---|---|
-| 不够数 | 对原脚本 `generate_video_cuts`，条数 = 缺口；新 cut 走完改写闸门、渲染、审核 |
+| 不够数 | 对原脚本 `clipo-remix:generate_video_cuts`，条数 = 缺口；新 cut 走完改写闸门、渲染、审核 |
 | 生成失败 | 先读回确认没有新 cut，再对原脚本重提同样条数 |
-| 渲染失败 | `render_video_cut` 只重提失败的那条 → `get_render_job` |
-| 改了平台审核提示词 | 不重新生成；`review_video_cuts` 重审指定 cut |
-| 去花字 / 换禁用源片 / 补 AI 角标 / 调音量 | `get_video_cut(with_draft=true)` 存原稿 → 改 draft → `update_video_cut` → 回读 → `render_video_cut` → `review_video_cuts` |
-| 改某段口播 | 用户批准新稿后 `rewrite_video_cut_segment_voiceover` → 重新渲染、审核 |
-| 用户明确要求换开头 | `search_video_segments` 选新素材 → 只改第 1 段 main clip → 同上渲染、审核；默认允许开头重复，不自动执行 |
-| 已交付分组换新版 | `update_video_share` 换清单或 `create_video_share` 新建后 `update_video_share_group` 收组；回读条数 |
-| 分享改名 | `update_video_share`（标题）/ `rename_share_video`（单条） |
-| 按店铺拆组 | `create_video_share_group` 新组 → `update_video_share_group` 调整清单 |
-| 画面标签重钉 | `get_video_script` 存原稿 → `update_video_script` 只改 `visual.props.tags` → 回读 |
-| 透明特效 | `create_effect_template` / `update_effect_template`（模板库）；旧成片要改 draft 的 effect clip 才生效，只改 effect 轨，先试 1 条 |
+| 渲染失败 | `clipo-remix:render_video_cut` 只重提失败的那条 → `clipo-remix:get_render_job` |
+| 改了平台审核提示词 | 不重新生成；`clipo-remix:review_video_cuts` 重审指定 cut |
+| 去花字 / 换禁用源片 / 补 AI 角标 / 调音量 | `get_video_cut(with_draft=true)` 存原稿 → 改 draft → `clipo-remix:update_video_cut` → 回读 → `clipo-remix:render_video_cut` → `clipo-remix:review_video_cuts` |
+| 改某段口播 | 用户批准新稿后 `clipo-remix:rewrite_video_cut_segment_voiceover` → 重新渲染、审核 |
+| 用户明确要求换开头 | `clipo-remix:search_video_segments` 选新素材 → 只改第 1 段 main clip → 同上渲染、审核；默认允许开头重复，不自动执行 |
+| 已交付分组换新版 | `clipo-remix:update_video_share` 换清单或 `clipo-remix:create_video_share` 新建后 `clipo-remix:update_video_share_group` 收组；回读条数 |
+| 分享改名 | `clipo-remix:update_video_share`（标题）/ `clipo-remix:rename_share_video`（单条） |
+| 按店铺拆组 | `clipo-remix:create_video_share_group` 新组 → `clipo-remix:update_video_share_group` 调整清单 |
+| 画面标签重钉 | `clipo-remix:get_video_script` 存原稿 → `clipo-remix:update_video_script` 只改 `visual.props.tags` → 回读 |
+| 透明特效 | `clipo-remix:create_effect_template` / `clipo-remix:update_effect_template`（模板库）；旧成片要改 draft 的 effect clip 才生效，只改 effect 轨，先试 1 条 |
 
 ## 用户接管检查或直接出片
 
@@ -27,12 +27,12 @@
 
 用户明确委托先选素材/钩子并制作demo、稍后再检查时，按原话在brief的`demo_production_authorization`保存`mode: demo_only_before_review`、`by: 用户`、`quantity: 1`、当前文案指纹与AI标签、`review_pending: true`。brief仍为draft，不填写脚本/AI素材/demo通过。此许可只让每组首条demo进入制作；原生成任务已存在后仍由demo人审拦住续产，新增或改稿使指纹失效。单条AI试样用任务`preview_ai_hook_ids`绑定，不能冒充人审批准池或扩为量产5条。原生剪辑先停在`demo_prepare_pending`，整篇配音与时间轴准备好才渲染；分享标为待客户检查。
 
-导出这类demo时，`create_video_share` 标题注明“待客户检查”，回读后下载。进度单列“demo待客户检查”，不要求追加QC或自动补齐量产。
+导出这类demo时，`clipo-remix:create_video_share` 标题注明“待客户检查”，回读后下载。进度单列“demo待客户检查”，不要求追加QC或自动补齐量产。
 
 ## 交付节奏与进度
 
 - 已批准的demo及时续产；一个组的检查或修复不阻塞其他组独立的素材、demo和已授权批量。已授权范围继续执行，只有新增收费或超出用户已授权的变更范围才需要补充确认；不能重复问同一授权。
-- 进度先用 `list_video_cuts` 整批读一次，按组报“已出片/在途、检查通过、已分享、已下载”，并说明数据更新时间。严格检查数不能代替实际出片数；提交、渲染完成、分享、下载也不是同一阶段。有直接交付时引用其导出收据，与严格通过数分开。
+- 进度先用 `clipo-remix:list_video_cuts` 整批读一次，按组报“已出片/在途、检查通过、已分享、已下载”，并说明数据更新时间。严格检查数不能代替实际出片数；提交、渲染完成、分享、下载也不是同一阶段。有直接交付时引用其导出收据，与严格通过数分开。
 - 完成时间基于当前队列、剩余步骤和实际进度给出；没有可靠依据就报阻塞点，不给“15–25分钟”等猜测。可能赶不上用户时间点时立即说明，并先交已完成组，不让用户反复催问才发现仍缺demo或尚未量产。
 - 返工先汇总同一cut的已知修改；未变的render复用现有有效凭据，改动条目一次重检。不要把技术抽帧说成全片听审或抖音UI验证；不要因修后才发现的轻微观感问题无限延后已授权交付。
 - 交付分组按本次约定的产品、组号和顺序核对。一个产品/组只保留当前约定的一条链接；修正版替换旧版/单条demo的分组成员，独立旧链接和退回证据保留。不要让旧版/新版同名brief2并列造成重复或缺组误解，也不能仅为去重擅改产品编号。
@@ -46,6 +46,6 @@
 
 用户明确立即重做被退demo时，改稿后重新走脚本人审；新稿不沿用旧批准。
 
-用户要求Clipo内统一品牌入口时，复用指定已有分组，`update_video_share_group` 合并分享清单；保留旧独立分享。
+用户要求Clipo内统一品牌入口时，复用指定已有分组，`clipo-remix:update_video_share_group` 合并分享清单；保留旧独立分享。
 
 在有效委托下，已实际检查的单条平台误报，只在交付记录里写独立结论与证据；不改AI结果，不伪装用户看过，不因模板随机就豁免真实遮挡/断词/音画问题。

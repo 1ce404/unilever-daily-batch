@@ -16,9 +16,9 @@
 
 1. 在brief写 `within_folder_material_diversity_required: true`。先准备交付N条的N套人物、场景、动作方案；已确认demo可保留1条，其余补N−1套，不把demo整套用于批量。
 2. 生成计划存 `$R/aigc/<名字>.json`，和文案一样先给用户看。每套一条提示词，写清三个动作的时间（如 0–2 秒 / 2–4 秒 / 4–6 秒）。参考受阻时改用完全原创的文字人物方案。
-3. 报条数（每条单独计费），用户同意后逐条 `generate_video_material`，把返回的 job id 写回计划旁的 `<名字>-state.json`。`get_material_generation` / `list_material_generations` 读到终态；不在对话里空等，按 SKILL 的轮询节奏读。
-4. 成功的素材成为产品切片：`update_segments` 把标签整组换成场景标签「AI-MMDD-素材方向」并标 AI 生成（打标规则见 [aigc-standards.md](aigc-standards.md)）。被版权检查拦的，换 `fallback_prompts` 里的新方案重提，最多 2 次。
-5. 绑定到成片：`get_video_cut(with_draft=true)` 存原稿，只把 1/2/4 段 main clip 换成这套素材，保留口播、声音、字幕、产品镜头和其他轨道；`update_video_cut` 后回读，再 `render_video_cut`。虚构仓库、工厂、实验室追溯画面标注“AI场景示意”。
+3. 报条数（每条单独计费），用户同意后逐条 `clipo-remix:generate_video_material`，把返回的 job id 写回计划旁的 `<名字>-state.json`。`clipo-remix:get_material_generation` / `clipo-remix:list_material_generations` 读到终态；不在对话里空等，按 SKILL 的轮询节奏读。
+4. 成功的素材成为产品切片：`clipo-remix:update_segments` 把标签整组换成场景标签「AI-MMDD-素材方向」并标 AI 生成（打标规则见 [aigc-standards.md](aigc-standards.md)）。被版权检查拦的，换 `fallback_prompts` 里的新方案重提，最多 2 次。
+5. 绑定到成片：`get_video_cut(with_draft=true)` 存原稿，只把 1/2/4 段 main clip 换成这套素材，保留口播、声音、字幕、产品镜头和其他轨道；`clipo-remix:update_video_cut` 后回读，再 `clipo-remix:render_video_cut`。虚构仓库、工厂、实验室追溯画面标注“AI场景示意”。
 6. 一条源视频切三镜再分别登记的做法需要切片上传，MCP 暂不支持（见 [mcp-gaps.md](mcp-gaps.md) #8）；现在一条素材整段使用，或在草稿里用同一素材的不同起止区间。
 
 生成计划：
@@ -50,7 +50,7 @@
 {"content_review": {"mode": "user", "instruction": "用户实际原话", "by": "用户"}}
 ```
 
-跳过后续 `review_video_cuts`，交付记录写 review_waived、user_review_pending；不运行额外逐条画面、音色或内容测试。保留已审脚本、生成与素材绑定、任务状态、水印配置、官方下载数量和完整性。不得伪造ai_review=pass、visual-pass或声称全部内容检查通过。
+跳过后续 `clipo-remix:review_video_cuts`，交付记录写 review_waived、user_review_pending；不运行额外逐条画面、音色或内容测试。保留已审脚本、生成与素材绑定、任务状态、水印配置、官方下载数量和完整性。不得伪造ai_review=pass、visual-pass或声称全部内容检查通过。
 
 分享前用 `get_video_cut(with_draft=true)` 核每条实际素材组与组内/跨脚本独立源记录。这是结构确认，不看帧，也不能证明人物面容和动作视觉质量。每组N条与下载清单一致；同cut重渲染后重新读 `output_url` 再分享。分享封面对象键必须是derivatives/，不能替换成materials/源封面。
 

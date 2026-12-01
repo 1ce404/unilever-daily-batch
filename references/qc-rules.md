@@ -8,7 +8,7 @@ QC 标准原文：https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb（`f
 |---|---|---|---|
 | 1 脚本 lint | 写完、审核人改完 | `lint_copy.py` | 禁用词、极限词、时间承诺、机制数字、串系列卖点、产品名缺失或被拆开、CTA、过长短句、开头撞车。不查文风 |
 | 2 人审脚本 | 每个 brief | 审核人 | 口吻、卖点讲清楚没、lint 的提醒项 |
-| 3 平台 AI 审核 | 每条成片渲染完 | MCP `review_video_cuts` | 画面与口播一致、产品外观、画面质量、字幕、音画同步 |
+| 3 平台 AI 审核 | 每条成片渲染完 | MCP `clipo-remix:review_video_cuts` | 画面与口播一致、产品外观、画面质量、字幕、音画同步 |
 | 4 抽查 | 报告出来后 | 用户 | 只看 AI 驳回的，每个 brief 最多抽 1 条通过的 |
 
 用户说「我来检查」「不用检查」时，在 brief 记 `content_review: {mode: "user", instruction: "原话", by: "用户"}`，跳过层 3 和层 4，只确认任务状态、素材绑定和下载完整。
@@ -43,9 +43,9 @@ QC 标准原文：https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb（`f
 
 禁用词两处都要有：建脚本提示词管不到改写，每条视频的口播是改写那一步写的。
 
-改平台提示词要用户授权；`get_product_prompts` 原文备份到 `runs/prompt-backup-<时间>.json`，再 `update_product_prompt`，改后读回核对；别人在提示词末尾加的产品信息原样保留。
+改平台提示词要用户授权；`clipo-remix:get_product_prompts` 原文备份到 `runs/prompt-backup-<时间>.json`，再 `clipo-remix:update_product_prompt`，改后读回核对；别人在提示词末尾加的产品信息原样保留。
 
-平台审核还读产品 `description`：描述里的机制过时会让审核误判新机制。`get_product` 的描述机制过时时提醒用户更新。
+平台审核还读产品 `description`：描述里的机制过时会让审核误判新机制。`clipo-remix:get_product` 的描述机制过时时提醒用户更新。
 
 ## QC 文档条目 → 配置
 

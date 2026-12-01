@@ -22,7 +22,7 @@
 2. `pending` / `running` 只等，不重提。超时或断线先读回；读回找不到就停下报告，不重复提交（会重复扣费）。
 3. 提交是异步的：同品牌所有 brief 一轮全部提交，不等上一条完成。
 4. 读整批状态用 `clipo-remix:list_video_cuts(product_id, limit=100)` 读第 1–2 页（列表按时间倒序，新批次在前），按 `script_id` 过滤。不逐条轮询。
-5. 带草稿的 `get_video_cut` 每条约 27KB，每条 cut 只在出片后读一次。
+5. 带草稿的 `clipo-remix:get_video_cut` 每条约 27KB，每条 cut 只在出片后读一次。
 6. `output_url`、`video_url`、`cover_url` 是现签地址，过期重读，不当长期链接保存。
 
 ## 脚本 JSON 真实结构
@@ -113,7 +113,7 @@ python3 -I scripts/lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.
 
 **10. 渲染**：`clipo-remix:render_video_cut(cut_id)` → `clipo-remix:get_render_job(job_id)` 到终态。失败只重提这一条。
 
-**11. 审核**：渲染成功的整批 `clipo-remix:review_video_cuts(cut_ids)`；用 `list_video_cuts` 读 `review_status`，`get_video_cut` 读 `review.result` / `review.reason`。
+**11. 审核**：渲染成功的整批 `clipo-remix:review_video_cuts(cut_ids)`；用 `clipo-remix:list_video_cuts` 读 `review_status`，`clipo-remix:get_video_cut` 读 `review.result` / `review.reason`。
 
 **12. 发 demo**：`clipo-remix:create_video_share(cut_ids, title, group_id)`，标题加「demo待检查」。
 
@@ -127,15 +127,15 @@ python3 -I scripts/lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.
 
 1. 当天一个品牌一个分组：`clipo-remix:list_video_share_groups` 找同名；没有才 `clipo-remix:create_video_share_group(name)`。
 2. 每 10 条一个分享：`clipo-remix:create_video_share(cut_ids, title, group_id)`。
-3. 回读：`get_video_share` 核条数，`get_video_share_group` 核分享数。
-4. 下载：用 `get_video_cut` 现签的 `output_url` 下载到 `本地交付/YYYYMMDD-品牌/`，核对文件数。
-5. 换版本用 `clipo-remix:update_video_share(share_id, cut_ids=...)`；改标题用 `title`；单条改名用 `rename_share_video`。
+3. 回读：`clipo-remix:get_video_share` 核条数，`clipo-remix:get_video_share_group` 核分享数。
+4. 下载：用 `clipo-remix:get_video_cut` 现签的 `output_url` 下载到 `本地交付/YYYYMMDD-品牌/`，核对文件数。
+5. 换版本用 `clipo-remix:update_video_share(share_id, cut_ids=...)`；改标题用 `title`；单条改名用 `clipo-remix:rename_share_video`。
 
 ## ④ AIGC 素材
 
 1. `clipo-remix:generate_video_material(product_id, prompt, quantity, duration, ratio="9:16", generate_audio)`，每条单独计费，先报条数。
-2. `clipo-remix:get_material_generation(job_id)` 或 `list_material_generations` 读到终态。
-3. 成功后成为切片：`clipo-remix:update_segments(segment_ids, tags=["AI-MMDD-素材方向"], tag_mode="replace", ai_generated=true)`；`list_segment_task_statuses` 等理解完成。
+2. `clipo-remix:get_material_generation(job_id)` 或 `clipo-remix:list_material_generations` 读到终态。
+3. 成功后成为切片：`clipo-remix:update_segments(segment_ids, tags=["AI-MMDD-素材方向"], tag_mode="replace", ai_generated=true)`；`clipo-remix:list_segment_task_statuses` 等理解完成。
 4. 不合格的：`update_segments(..., review_result="reject")` 或设 `expire_at`，不进素材池。删除不在工具面上。
 
 ## 返工
@@ -143,15 +143,15 @@ python3 -I scripts/lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.
 | 场景 | 做法 |
 |---|---|
 | 改某段口播 | 用户批准新稿后 `rewrite_video_cut_segment_voiceover(cut_id, segment_id, content)` → 重渲 → 重审 |
-| 去花字 / 换禁用源片 / 补角标 / 调音量 | `get_video_cut(with_draft=true)` 存原稿 → 改 draft → `update_video_cut` → 回读 → 渲染 → 审核 |
+| 去花字 / 换禁用源片 / 补角标 / 调音量 | `get_video_cut(with_draft=true)` 存原稿 → 改 draft → `clipo-remix:update_video_cut` → 回读 → 渲染 → 审核 |
 | 只改 BGM | 同上，只动 `audio` 轨；解码视频帧哈希全同才可沿用旧视觉检查 |
-| 换开头 | `search_video_segments` 选新素材 → 只改第 1 段 main clip → 渲染 → 审核 |
-| 已交付分组换新版 | `update_video_share` 换清单，旧独立分享保留 |
+| 换开头 | `clipo-remix:search_video_segments` 选新素材 → 只改第 1 段 main clip → 渲染 → 审核 |
+| 已交付分组换新版 | `clipo-remix:update_video_share` 换清单，旧独立分享保留 |
 | 只重审 | `review_video_cuts(cut_ids)`，不重新生成 |
-| 画标签重钉 | `get_video_script` 存原稿 → `update_video_script` 只改 `visual` → 回读 |
+| 画标签重钉 | `clipo-remix:get_video_script` 存原稿 → `clipo-remix:update_video_script` 只改 `visual` → 回读 |
 
 ## 平台共享数据
 
-`clipo-remix:update_product`、`update_product_prompt`、`update_segments`、`create_effect_template`、`update_effect_template` 改团队共用数据。先说清改什么，用户同意再做；原值存 `$R/backup/`，改后读回核对。
+`clipo-remix:update_product`、`clipo-remix:update_product_prompt`、`clipo-remix:update_segments`、`clipo-remix:create_effect_template`、`clipo-remix:update_effect_template` 改团队共用数据。先说清改什么，用户同意再做；原值存 `$R/backup/`，改后读回核对。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

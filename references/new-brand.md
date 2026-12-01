@@ -8,7 +8,7 @@
 | `sources.recent_scripts_section` | 近期脚本合集里的 `#` 一级标题，如 `LUX 1.0`、`HC-逛逛` |
 | `sources.qc_custom_sections` | QC 文档「定制化标准」里对应的小节名 |
 | `store_to_product` | 排期「店铺」列的写法 → 产品 key |
-| `products.*.clipo_product_id` | MCP `list_products` 按名字找；`get_product` 确认能打开、有切片 |
+| `products.*.clipo_product_id` | MCP `clipo-remix:list_products` 按名字找；`clipo-remix:get_product` 确认能打开、有切片 |
 | `products.*.selling_points` / `mechanism` / `cta_required` | 近期脚本合集该品牌开头的卖点表与 callout；机制写 `source` 和 `verified_on` |
 | `products.*.foreign_claims` | 同品牌其他 SKU 的卖点关键词，防串系列 |
 | `banned_words` | 通用三类保留；加上该品牌定制段（例：Lux 1.0「国际」「拉满」；Dove-PC「最」「修护」「提亮」→ 焕亮；Lux「养生」「头皮健康」） |
@@ -24,8 +24,8 @@ QC 文档里只能靠人判断的定制要求（如「Dove-Hair 提到仿生氨�
 
 **范本库**：从该品牌近期脚本合集里每个产品挑几条客户接受过的，按 `gold/qingyang.json` 的格式建 `gold/<brand>.json`，每条写 `product` 和 `direction`。团队稿里有违规词的先按规则改干净再放进来。任务卡按产品和方向列范本，lint 拿它查开头撞车。
 
-**加一个产品**（同品牌）：建 `config/<brand>/<key>.json`，在 `store_to_product` 加店铺映射，在 gold 里加几条该产品的范本，MCP `get_product` 与 `get_product_prompts` 确认能打开、有提示词、有切片。
+**加一个产品**（同品牌）：建 `config/<brand>/<key>.json`，在 `store_to_product` 加店铺映射，在 gold 里加几条该产品的范本，MCP `clipo-remix:get_product` 与 `clipo-remix:get_product_prompts` 确认能打开、有提示词、有切片。
 
 **总排期里的品线**：在 `config/lines.json` 的 `lines` 加一条（品线名照总排期第一列写），写 `brand`、`products`、`line_doc`（产品总表「相关文档」那一列）。`overview.py` 靠它把品线对到品牌。
 
-接完跑一遍：`overview`（确认品线对上了）→ `fetch_sources` → `parse_schedule`（确认店铺都映射上）→ MCP `get_product` 与 `get_product_prompts` 确认能打开、有提示词、有切片→ `brief_card.py --brief <一个>` 写一条 → `lint_copy` → 按 [mcp-flow.md](mcp-flow.md) 出 1 条 demo。
+接完跑一遍：`overview`（确认品线对上了）→ `fetch_sources` → `parse_schedule`（确认店铺都映射上）→ MCP `clipo-remix:get_product` 与 `clipo-remix:get_product_prompts` 确认能打开、有提示词、有切片→ `brief_card.py --brief <一个>` 写一条 → `lint_copy` → 按 [mcp-flow.md](mcp-flow.md) 出 1 条 demo。
