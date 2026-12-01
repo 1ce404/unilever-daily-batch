@@ -13,7 +13,6 @@ references/ - 文案、QC、MCP 步骤、MCP 缺口与 AIGC 规则；见 referen
 config/ - 品牌共用配置、产品配置与品线映射；见 config/CLAUDE.md
 gold/ - 按品牌保存的团队金标脚本
 tests/ - 离线人审、文案门禁、脚本白名单与更新回归；见 tests/CLAUDE.md
-templates/ - 帧驱动透明特效源码与参数；见 templates/CLAUDE.md
 </directory>
 
 <config>
