@@ -113,8 +113,10 @@ def card(cfg, run, brief, today):
         out.append(f"卡审库（{prod['review_blocks']}，lint 会逐词拦）：高风险 {len(top)} 类——"
                    + "、".join(n for _, n in top) + "。写法见 references/review-blocks/" + prod["review_blocks"] + "-guide.md")
     plat = prod.get("_platform_copy_rules")
-    out.append("平台建脚本提示词 video_script_create 的文案规则（终稿必须照做）：")
-    out += [f"  - {r}" for r in plat] if plat else ["  - ⚠️ 没读到：先修好平台连接再写稿，不凭记忆写"]
+    head = "平台建脚本提示词 video_script_create 的文案规则（终稿必须照做）：" if prod.get("_platform_rules_sect") \
+        else "平台建脚本提示词 video_script_create 的条目（该产品没有单列文案小节，按原文照做）："
+    out.append(head)
+    out += [f"  - {r}" for r in plat] if plat else ["  - 平台提示词没有可执行的文案条目：按本卡上面的产品要求写，不自行加平台没要求的约束"]
     gold = load_gold(cfg, brief["product_key"])
     near = [g for g in gold if same_direction(g, brief)] or [g for g in gold if g.get("status") == "confirmed"] or gold
     out.append(f"\n团队稿（同产品{'、同方向' if any(same_direction(g, brief) for g in gold) else ''}，学骨架和口吻，开头不要照抄）：")
@@ -139,16 +141,31 @@ def card(cfg, run, brief, today):
 
 
 def platform_rules(cfg, run, keys):
-    """读取 Agent 用 MCP get_product_prompts 存下的 video_script_create 原文；缺文件即停，不出没有平台规则的卡片。"""
+    """读取 Agent 用 MCP get_product_prompts 存下的 video_script_create 原文；缺文件即停，不出没有平台规则的卡片。
+
+    平台提示词各产品写法不同：有的把文案规则写成「### 分段文案」小节，有的只在「## 脚本分段」里给几条短要求，
+    力士这类只写配置不给文案规则。三种都按原文列出，不把「没有这一节」当成连接故障。
+    """
     for k in keys:
         p = Path(run) / "platform" / f"{k}-video_script_create.txt"
         if not p.exists():  # 用户 11-24：终稿必须参考平台提示词
             raise SystemExit(f"❌ 缺 {p}\n   先用 MCP get_product_prompts(product_id={cfg['products'][k]['clipo_product_id']}, "
                              "prompt_type=video_script_create) 读取，把 prompt 原文存到该文件再跑")
         prompt = p.read_text()
+        rules, sect = [], False
         i = prompt.find("### 分段文案")
         if i >= 0:
-            cfg["products"][k]["_platform_copy_rules"] = [l.lstrip("- ").strip() for l in prompt[i:].splitlines()[1:] if l.strip().startswith("-")]
+            sect = True
+            rules = [l.lstrip("- ").strip() for l in prompt[i:].splitlines()[1:] if l.strip().startswith("-")]
+        else:  # 没有专门小节：按标题分段列出原文条目，让写稿的 agent 看到平台口径，不当成连接故障
+            head = "总则"
+            for line in prompt.splitlines():
+                if re.match(r"^#{2,3} ", line):
+                    head = line.lstrip("# ").strip()
+                elif line.strip().startswith("- "):
+                    rules.append(f"{head}：{line.strip()[2:].strip()}")
+        cfg["products"][k]["_platform_copy_rules"] = rules or None
+        cfg["products"][k]["_platform_rules_sect"] = sect
 
 
 def main():

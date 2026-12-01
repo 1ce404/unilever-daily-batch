@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import brief_card
 import review_doc as rd
 from common import load_config, aigc_problem, approval_problem, copy_hash, demo_first, demo_problem, permits_preview
 from lint_copy import lint_pools, lint_rewrites, lint_script, lint_visual_plan
@@ -107,6 +108,38 @@ class ReviewGateTest(unittest.TestCase):
                 rd.gate(cfg, run, ['B1'], 'bulk')
         self.assertIn('脚本标题：', out.getvalue())
         self.assertIn('分组名：', out.getvalue())
+
+
+class PlatformRuleCardTest(unittest.TestCase):
+    """力士这类产品平台提示词没有「### 分段文案」小节，任务卡不能把这当成连接故障。"""
+
+    def _run_with(self, prompt):
+        tmp = tempfile.mkdtemp()
+        (Path(tmp) / "platform").mkdir()
+        (Path(tmp) / "platform" / "p-video_script_create.txt").write_text(prompt)
+        cfg = {"products": {"p": {"clipo_product_id": "x"}}}
+        brief_card.platform_rules(cfg, tmp, ["p"])
+        return cfg["products"]["p"]
+
+    def test_section_rules_are_read_verbatim(self):
+        p = self._run_with("## 脚本分段\n\n### 分段文案\n\n- 每段不超过 12 字\n- 只写正向描述\n")
+        self.assertTrue(p["_platform_rules_sect"])
+        self.assertEqual(p["_platform_copy_rules"], ["每段不超过 12 字", "只写正向描述"])
+
+    def test_missing_section_lists_lines_under_their_own_heading(self):
+        p = self._run_with("## 基本配置\n\n- 语速 1.5\n\n## 脚本分段\n\n- 一般 4~6 段\n")
+        self.assertFalse(p["_platform_rules_sect"])
+        self.assertEqual(p["_platform_copy_rules"], ["基本配置：语速 1.5", "脚本分段：一般 4~6 段"])
+
+    def test_prompt_without_bullets_is_empty_not_an_error(self):
+        p = self._run_with("## 基本配置\n\n只说一句话。\n")
+        self.assertIsNone(p["_platform_copy_rules"])
+
+    def test_missing_file_stops_with_the_mcp_command(self):
+        tmp = tempfile.mkdtemp()
+        with self.assertRaises(SystemExit) as e:
+            brief_card.platform_rules({"products": {"p": {"clipo_product_id": "abc"}}}, tmp, ["p"])
+        self.assertIn("get_product_prompts", str(e.exception))
 
 
 class CopyGateTest(unittest.TestCase):
