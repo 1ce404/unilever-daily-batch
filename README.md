@@ -50,14 +50,14 @@ python3 -I scripts/sync_skill.py --apply
 
 | 路径 | 内容 |
 |---|---|
-| `SKILL.md` | 入口：品牌、九步流程、铁律 |
+| `SKILL.md` | 入口：开工检查、七步流程、提速、铁律、参考文件索引 |
 | `config/lines.json` | 总排期里的品线对到哪个品牌 / 产品、品线脚本文档、没切的素材 |
 | `config/<品牌>.json` | 品牌共用：资料来源、条数、禁用词、命名、生产参数 |
 | `config/<品牌>/<产品>.json` | 每个产品的卖点、机制、CTA、禁用词、素材标签、写法要求 |
 | `gold/<品牌>.json` | 范本稿 |
 | `scripts/` | 8 个本地命令：看总排期、拉资料、拆排期、任务卡、lint（含平台改写闸门）、人审文档与提交闸门、版本同步。平台操作走 MCP，不加脚本 |
 | `references/mcp-flow.md` | 每一步调哪个 MCP 工具；`mcp-gaps.md` 记 MCP 还缺的能力 |
-| `references/` | 写法、平台接口、QC、AIGC 素材标准、人物 AIGC 流程、接入新品牌 |
+| `references/` | 写法、MCP 步骤、QC 与交付闸门、AIGC 素材标准、人物 AIGC 流程、力士规则、接入新品牌 |
 | `tests/` | 单测：`python3 -I -m unittest discover -s tests` |
 
 每天的运行数据写在 skill 目录外的 `runs/YYYYMMDD/`，不进仓库。

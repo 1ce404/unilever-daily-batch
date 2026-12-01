@@ -30,9 +30,6 @@
   ],
   "brief_prefix": "L",
   "brief_size": 10,
-  "generate_factor": 1,
-  "_generate_factor_note": "用户 11-19：之后实际需要多少条就产多少条，不再双倍生成；不够数再用 topup 按缺口补",
-  "generate_chunk": 15,
   "store_to_product": {
     "精油香氛": "jingyou",
     "小香瓶": "mist",
@@ -99,10 +96,6 @@
     "opening_similar_max": 0.5,
     "_opening_note": "用户 11.05：照团队写法，卖点句、机制 + CTA 句本来就跨 brief 复用（团队 1029/1102 稿就是这样），只比开头两句：去掉产品名、卖点术语、机制后，和范本 / 近 7 天同产品 / 当天其它稿相似度超过 50% 报错；同一天第一句开头 4 个字一样报错"
   },
-  "clipo": {
-    "base_url": "https://clipo-remix.tezign.com",
-    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；建脚本时把审过的文案逐字写进平台脚本（MCP update_video_script），再读回核对"
-  },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "open_questions": [],
   "review": {
@@ -119,7 +112,6 @@
     "ai_only": true,
     "_ai_only_note": "用户 11-19：KP 客户强调非 AI 素材不加「内容由AI生成」角标；只在 AI 镜头的时段显示，位置右下角"
   },
-  "_generate_chunk_note": "平台一轮生成全有全无且组装限时 600 秒（11.03 B04 一次要 30 条超时，整轮 0 条落地），所以一轮最多这么多条。用户 11-06：一个 brief 在平台上只建一条生成任务，超过的轮次和补生成都 continue 到这条任务上",
   "delivery_naming": "TZ-{yy}-{date}-{brand_tag}-{product_short}-brief{n}",
   "brand_tag": "LUX",
   "_delivery_naming_note": "用户 11-06：分享链接（交付文件夹）命名 TZ-26-1104-LUX-精油香氛-brief1，brief 号按日期、按产品各自从 1 升序；清扬写「清扬」，如 TZ-26-1106-清扬-控油蓬松-brief1",
@@ -145,7 +137,6 @@
     "ae192496cd3840d3a601150e45a2cd80.mp4": "用户 11-19 力士：质地镜头手心泛红有少量皮屑（平台审核却判通过），QC 不要头屑画面",
     "6c37b012e9b64f3cb48b5896afe989d4.mp4": "用户 11-19 力士：平台审核判露脐暴露（厨房卷发美女展示身材），会被驳回"
   },
-  "quality_contract": "quality/lux.json",
   "source_highlight_windows": {
     "e757d8894aff467299d244def2478649.mp4": {
       "start_seconds": 6.5,

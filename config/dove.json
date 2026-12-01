@@ -15,8 +15,6 @@
   "_daily_quota_note": "按周排产（QC 文档 Part2 总计数量），每批做哪些产品、多少条开工前问用户",
   "brief_prefix": "D",
   "brief_size": 10,
-  "generate_factor": 1,
-  "generate_chunk": 15,
   "store_to_product": {},
   "banned_words": {
     "error": [
@@ -81,10 +79,6 @@
     "opening_similar_max": 0.5,
     "_opening_note": "用户 11.05：照团队写法，卖点句、机制 + CTA 句本来就跨 brief 复用（团队 1029/1102 稿就是这样），只比开头两句：去掉产品名、卖点术语、机制后，和范本 / 近 7 天同产品 / 当天其它稿相似度超过 50% 报错；同一天第一句开头 4 个字一样报错"
   },
-  "clipo": {
-    "base_url": "https://clipo-remix.tezign.com",
-    "_note": "视频规格、配音、BGM、字幕、画面标签、贴图、音效、改写和审核规则都由平台产品提示词（video_script_create / video_script_rewrite / video_cut_review）管。文案由 Agent 按团队写法写、人审；建脚本时把审过的文案逐字写进平台脚本（MCP update_video_script），再读回核对"
-  },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "delivery_naming": "TZ-{yy}-{date}-{brand_tag}-{product_short}-brief{n}",
   "brand_tag": "Dove",
@@ -120,6 +114,5 @@
     "doc_parent_token": null,
     "notify_chat_id": null
   },
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
-  "_generate_factor_note": "用户 11-19：之后实际需要多少条就产多少条，不再双倍生成；不够数再用 topup 按缺口补"
+  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md"
 }

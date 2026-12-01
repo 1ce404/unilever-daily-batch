@@ -15,7 +15,22 @@ QC 标准原文：https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb（`f
 
 ## 交付闸门
 
-一条 cut 进分享前同时满足：改写闸门通过、`check_video_cut_assets` 无失效素材、渲染 `success`、`review.result == "pass"`（用户接管检查时以记录的原话代替）、草稿无 `banned_footage_words` 命中的素材、右下角「内容由AI生成」按 `watermark` 配置（`ai_only` 时只盖 AI 镜头）。任一项未检写“未检”，不写成通过。
+一条 cut 进分享前逐项打勾。任一项没做写「未检」，不写成通过。
+
+```
+[ ] 改写闸门通过：lint_copy.py --rewrites 没有拦下这条
+[ ] check_video_cut_assets 无失效素材
+[ ] 渲染状态 success，output_url 可下载
+[ ] review.result == "pass"（用户接管检查时以记录的原话代替）
+[ ] 草稿 main 轨无 banned_footage_words / banned_footage_files 命中
+[ ] 「内容由AI生成」按 watermark 配置；ai_only 时只盖 AI 镜头，右下角
+[ ] 音量按产品 config：口播、BGM、音效
+[ ] 花字出场有配套短音效
+[ ] 字幕单行，样式单条内统一
+[ ] 同批文案不精确重复
+```
+
+用户明确接管检查或要求直接出片时，按 [rework.md](rework.md#用户接管检查或直接出片) 记录原话，闸门其余技术项照常。
 
 ## 规则放在哪
 
