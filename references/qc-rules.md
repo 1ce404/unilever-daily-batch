@@ -19,7 +19,7 @@ QC 标准原文：https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb（`f
 
 ```
 [ ] 改写闸门通过：lint_copy.py --rewrites 没有拦下这条
-[ ] check_video_cut_assets 无失效素材
+[ ] `clipo-remix:check_video_cut_assets` 无失效素材
 [ ] 渲染状态 success，output_url 可下载
 [ ] review.result == "pass"（用户接管检查时以记录的原话代替）
 [ ] 草稿 main 轨无 banned_footage_words / banned_footage_files 命中
