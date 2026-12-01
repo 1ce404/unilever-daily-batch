@@ -15,6 +15,7 @@ JSON 保持标准语法，不加入可执行代码。
 - qingyang.json: 清扬排期来源、生产与交付命名。
 - qingyang/: 控油蓬松、呼吸瓶与二硫化硒产品配置。
 - lux.json、lux/: 力士洗护品牌与产品配置。
+- quality/lux.json: 力士客户制作要求的唯一阈值源，按 references/lux-production-qc.md 执行时读取，不作为产品配置读取。
 - ahc.json、ahc/: AHC 品牌与产品配置。
 - hc.json、hc/: 家清品牌与产品配置。
 - dove.json、dove/: 多芬品牌与产品配置。
@@ -25,5 +26,3 @@ JSON 保持标准语法，不加入可执行代码。
 selenium 启用卡审库 review_blocks（references/review-blocks/）。
 文案事实与已审核脚本文字保持原样。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
-
-- quality/lux.json：LUX客户制作要求的唯一阈值源，Agent 按 lux-production-qc 执行时读取，不作为产品读取。

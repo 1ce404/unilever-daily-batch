@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------- 文件契约 ----------
 # [INPUT]: 依赖 common 的配置、范本与卡审库；依赖 lint_copy 的历史文案；读取 $R/platform/ 下 MCP 存下的平台写稿规则。
-# [OUTPUT]: 输出逐 brief 写稿任务卡；说明默认标签随机、用户指定才固定素材。
+# [OUTPUT]: 输出逐 brief 写稿任务卡；说明默认标签随机、用户指定才固定素材；平台提示词无「分段文案」小节时按标题列出原文条目。
 # [POS]: scripts 的写稿上下文入口；不代写文案，不调平台；平台提示词由 Agent 经 MCP 读取后落盘。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """④ Print one page per brief with everything the agent needs to write it the team's way (references/writing.md).
