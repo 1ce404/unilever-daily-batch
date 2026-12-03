@@ -146,9 +146,9 @@
     "ai_only": true,
     "_ai_only_note": "用户 11-19：KP 客户强调非 AI 素材不加「内容由AI生成」角标；只在 AI 镜头的时段显示，位置右下角"
   },
-  "delivery_naming": "TZ-{yymmdd}-tz-{naming_code}-AIGC视频-智能生产-{content_type}-{keyword}-特赞-brief{brief_no}-{direction}",
+  "delivery_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}",
   "brand_tag": "清扬",
-  "_delivery_naming_note": "清扬链接名：TZ-{日期YYMMDD}-tz-{产品段}-AIGC视频-智能生产-{十大类型}-{第一句前几个字}-特赞-brief{序号}-{视频方向}。产品段：控油蓬松 2X tz-caliber2x960g，洗护号呼吸瓶 tz-cryptic控油樱花1500g。只要链接名对，视频名＝链接名加 -序号。双十一 11-11 结束后去掉了「-双十一」那一段",
+  "_delivery_naming_note": "用户2026-12-03再次确认：成片严格按日期YYMMDD+TZ+产品机制+AIGC+内容方向+方向细分+关键词，以连字符分隔；保留此前确认的自然数尾号-1/-2/-3，不补零。内容方向/方向细分取用户分类表对应栏，写入brief.direction_core/direction_detail，不以剧情形式代替分类。关键词取实际文案辨识短语。套组产品机制用控油樱花1500g；本次青少年商品卡用青少年单瓶650g。任务机制不同时用brief.delivery_product_naming与delivery_grams，不改共享产品事实。分享标题不加单条尾号；不加价格、内部代号、智能生产、特赞或brief号。",
   "delivery_group_naming": "TZ-{yymmdd}-清扬",
   "banned_footage_words": [
     "头皮屑",
@@ -306,5 +306,6 @@
   "sfx_volume": 0.35,
   "_sfx_volume_note": "用户 11-19 客户反馈：产品放礼花的特效声太大、突兀。平台音效默认 1.0，渲染前统一压到 0.35",
   "no_confetti": true,
-  "_no_confetti_note": "用户 11-19：礼花（彩带炸开 + 礼炮音效）不要每条都加，太吵；渲染前去掉，只留最后一句的箭头"
+  "_no_confetti_note": "用户 11-19：礼花（彩带炸开 + 礼炮音效）不要每条都加，太吵；渲染前去掉，只留最后一句的箭头",
+  "delivery_video_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}-{n}"
 }

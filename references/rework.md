@@ -17,6 +17,14 @@
 | 画面标签重钉 | `clipo-remix:get_video_script` 存原稿 → `clipo-remix:update_video_script` 只改 `visual.props.tags` → 回读 |
 | 透明特效 | `clipo-remix:create_effect_template` / `clipo-remix:update_effect_template`（模板库）；旧成片要改 draft 的 effect clip 才生效，只改 effect 轨，先试 1 条 |
 
+## Clipo自定义Remotion兼容性（2026-12-02实测）
+
+- 沙箱只开放截图/实际报错列出的Remotion导出：AbsoluteFill、useCurrentFrame、useVideoConfig、interpolate、interpolateColors、spring、measureSpring、Easing、random、Sequence、Series、Loop、Freeze、Img、staticFile。禁止直接使用delayRender、continueRender、cancelRender；不能将标准Remotion运行环境的可用API当作Clipo已开放能力。
+- 需要保留确定花字的字体时，可将已授权本地字体的指定文字转为SVG字形路径，避免模板运行时依赖异步字体加载。只改模板库不足以证明旧cut已更新，改后回读cut实际code与params，再重渲。
+- RemotionClip.props.params序列化最多32000字符；准备图片数据等参数时检查真实文件成功与有效编码，失败输出不能作为图片或代码参数继续提交。
+- 现MCP未提供转场目录/原生transition字段完整结构，不能猜枚举。当前单条demo可用切点前原镜头的真实末帧和沙箱公开函数制作4/5帧短衔接，主字幕在其上、声音和时间轴不变；不拿非对应封面或出错成片帧冒充原素材。
+- 导出状态success不能证明自定义模板实际正常；用户退回运行错误时，修复后必须检查受影响的三处花字和转场实际帧，确认无错误卡/空白文字，再交该修正版。不把这项技术验证扩为全批内容审核，也不伪造用户demo通过。
+
 ## 用户接管检查或直接出片
 
 先按用户原话区分范围。只接管平台内容审核时，通过skill命令在brief或state顶层记录 `content_review: {mode: "user", instruction: "原话", by: "用户"}`；这不自动免除其他检查。用户明确说“别QC了直接出”时，停止当次范围内新增QC、抽帧和由此展开的新返工，按现有已完成输出直接分享、下载；不把该次指令改为以后默认免检。
@@ -49,3 +57,12 @@
 用户要求Clipo内统一品牌入口时，复用指定已有分组，`clipo-remix:update_video_share_group` 合并分享清单；保留旧独立分享。
 
 在有效委托下，已实际检查的单条平台误报，只在交付记录里写独立结论与证据；不改AI结果，不伪装用户看过，不因模板随机就豁免真实遮挡/断词/音画问题。
+
+## 已确认demo续产与CTA多段换源（2026-12-02）
+
+- demo通过确认的是已审脚本语义、人物标准和剪辑包装，不代表量产复制整份时间轴。量产按writing.md开启所有分段ai_rewrite，在语义、术语及机制不变的范围内逐条换说法；实拍按相应标签下合格素材随机组合。仅用户明确要求逐字固定口播或固定某一源时执行该限定，不能把单条demo的临时ai_rewrite=false与固定实拍源推广到整批。AI素材按aigc-production的当前差异要求绑定；清扬已改每脚本每分镜4条池。
+- 保留已确认包装方法，使用各条实际改写后的配音、字幕与时间槽；不能用demo音轨或整份draft覆盖平台生成的差异。按本条素材选择记录绑定AI源，S3产品外观、S4真实质地、S6匹配机制的CTA分别从合格源随机组合。新素材需更新对应前镜末帧，花字位置和CTA推进时间跟随本条关键词。花字和声音按用户当前授权执行：本次非CTA不加贴纸；CTA保留引导直播间头像的箭头，不加装饰特效或新增音效（用户2026-12-02最新补充），不因通用花字音效清单擅自补声音。
+- CTA推进可能由多段VideoClip构成。换套组必须替换整个S6时间窗内的所有段，包括逐帧推进与尾部停留；source startFrom连续，保留scale曲线、字幕、花字与口播。只换6-0会导致后半回到旧素材。回读全部引用，再检查实际结尾的完整套组与标识不裁切。
+- 整份更新脚本时始终携带原product_id，回读确认关联仍在；不能因工具省略字段导致产品关联丢失。
+
+- 分享范围限制（Clipo实测2026-12-02）：update_video_share只能纳入原分享来源生成批次，跨批次返回video_share_cut_out_of_scope时，先确认原清单未变；create_video_share用完整已导出cut_ids创建一份分享，再将品牌分组里的旧demo成员替换为新分享，保留旧独立链接。回读新清单条数、顺序和分组成员。

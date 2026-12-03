@@ -4,6 +4,7 @@
 # [OUTPUT]: 提供配置合并、卡审库读取、飞书读取、表格解析、分句与字幕宽度计算。
 #           提供 brief 筛选、文案、AIGC 素材与 demo 人审校验、单条 demo 委托许可、品牌文件命名；demo 默认开启。
 #           提供平台脚本标题、分享名与分组名（video_title / delivery_name / group_name），MCP 建稿与分享照抄。
+#           分享名支持任务产品机制 delivery_product_naming / delivery_grams、明确的关键词与分类；缺省读产品配置和排期。
 # [POS]: scripts 的共享规则底座；排期、文案与人审命令依赖它。平台操作由 Clipo Remix MCP 完成，本文件不调平台。
 #        人审凭据绑定文案指纹，防止改稿沿用旧批准。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -280,7 +281,8 @@ def direction_tags(cfg, brief):
 
 def delivery_name(cfg, brief, briefs):
     """分享名（用户 11-06：TZ-26-1106-LUX-精油香氛-brief1）。brief n 按同日同产品 brief 顺序计数；
-    brief 的 delivery_date / delivery_no 覆盖日期与序号。没有 delivery_naming 时用脚本标题。"""
+    brief 的 delivery_date / delivery_no 覆盖日期与序号；delivery_keyword、direction_core、direction_detail 可显式指定。
+    没有 delivery_naming 时用脚本标题。"""
     fmt = cfg.get("delivery_naming")
     if not fmt or brief.get("delivery_legacy_name"):
         return video_title(cfg, brief)
@@ -296,17 +298,22 @@ def delivery_name(cfg, brief, briefs):
     camp = cfg.get("campaign")
     in_camp = camp and brief.get("date", "") <= camp["until"]
     clause = re.split(r"[，,。！？!?；;、]", ((voiced(brief.get("segments")) or [{}])[0]).get("text", ""))[0]
-    first = re.sub(r"[^一-鿿A-Za-z0-9]", "", clause)[:5]
+    first = brief.get("delivery_keyword") or re.sub(r"[^一-鿿A-Za-z0-9]", "", clause)[:5]
     direction = (brief.get("direction") or "").translate(str.maketrans({"（": "(", "）": ")", "｜": "|", "/": "|"}))
+    direction_core = brief.get("direction_core") or direction.split("(", 1)[0]
+    direction_core = re.sub(r"^(?:aigc|ai)\s*", "", direction_core, flags=re.I)
+    detail_match = re.search(r"\(([^()]*)\)", direction)
+    direction_detail = brief.get("direction_detail") or brief.get("direction_note") or (detail_match.group(1) if detail_match else "")
     name = fmt.format(yy=brief["date"][2:4], yymmdd=brief["date"].replace("-", "")[2:], date=day(brief),
                       brand_tag=cfg.get("brand_tag", cfg["brand"]),
                       product_short=prod.get("short_name", brief["product_key"]),
-                      product_naming=prod.get("naming_product", prod.get("short_name", brief["product_key"])),
-                      grams=prod.get("naming_grams") or "（克数待确认）",
+                      product_naming=brief.get("delivery_product_naming") or prod.get("naming_product", prod.get("short_name", brief["product_key"])),
+                      grams=brief.get("delivery_grams") or prod.get("naming_grams") or "（克数待确认）",
                       naming_code=prod.get("naming_code") or "（产品段待确认）",
                       campaign=camp["name"] if in_camp else "", video_type=tags["video_type"],
                       content_type=tags["content_type"], keyword=first, n=n,
-                      brief_no=int(re.sub(r"\D", "", brief["brief_id"].split("-")[-1]) or 0), direction=direction)
+                      brief_no=int(re.sub(r"\D", "", brief["brief_id"].split("-")[-1]) or 0), direction=direction,
+                      direction_core=direction_core, direction_detail=direction_detail)
     return re.sub(r"--+", "-", name)
 
 

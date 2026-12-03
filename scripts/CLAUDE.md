@@ -8,7 +8,7 @@
 
 成员清单
 CLAUDE.md: 本模块地图，记录命令职责与依赖方向。
-common.py: 共享规则底座；配置合并、卡审库、lark-cli 读飞书、表格解析、文案指纹、三道人审与单条 demo 委托许可校验。
+common.py: 共享规则底座；配置合并、卡审库、lark-cli 读飞书、表格解析、文案指纹、人审与单条 demo 委托许可校验、交付方向和关键词命名。
 fetch_sources.py: 飞书源文档拉取；保存排期、团队脚本与 QC 原文到 run 目录。
 overview.py: 每日品线内容总览；按周标题定位日期，只报条数，不写 brief。
 parse_schedule.py: 品牌日排期拆为 brief 空稿；支持周结构与固定日配额。

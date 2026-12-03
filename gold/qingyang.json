@@ -1,6 +1,74 @@
 {
-  "_note": "范本库。confirmed = 用户确认过的写法标准，优先仿写；provisional = 团队已交付但没有投放数据，里面的具体场景素材可能接不住。用户确认或标⭐后改 confirmed，有爆款数据的放最前面。仿写只学结构、句子功能和口吻，事实以 config 为准。每条有 `product`（2x / huxi / selenium），写稿和查照抄只比同一个产品的。huxi、selenium 目前只有团队稿改出来的 provisional，等用户确认一批再标 confirmed",
+  "_note": "范本库。confirmed = 用户确认过的写法标准，优先仿写；provisional = 团队已交付但没有投放数据，里面的具体场景素材可能接不住。用户确认或标⭐后改 confirmed，有爆款数据的放最前面。仿写只学结构、句子功能和口吻，事实以 config 为准。每条有 `product`（2x / huxi / selenium），写稿和查照抄只比同一个产品的。huxi已加入2026-12-02用户确认的夫妻剧情V5；其他条目仍按各自confirmed/provisional状态使用",
   "scripts": [
+    {
+      "id": "Y26-1202-B04-V5",
+      "product": "huxi",
+      "kind": "用户确认demo",
+      "status": "confirmed",
+      "date": "2026-12-02",
+      "direction": "夫妻对话；三人三镜",
+      "audience": "都市蓝领",
+      "approval_instruction": "沉淀这次的skill，然后可以批量生产这个",
+      "beats": [
+        {
+          "role": "hook",
+          "text": "你摸半天头发，怎么还是贴着头皮？"
+        },
+        {
+          "role": "pain",
+          "text": "发根一出油，发型就难打理，得认真选洗发水。"
+        },
+        {
+          "role": "product",
+          "text": "清扬控油呼吸瓶，去屑也控油，洗出清爽感。"
+        },
+        {
+          "role": "selling",
+          "text": "超微分子净澈科技，打通净澈通道，头皮畅呼吸。"
+        },
+        {
+          "role": "effect",
+          "text": "头皮清清爽爽，头发干干净净，打理起来更利落。"
+        },
+        {
+          "role": "cta",
+          "text": "79.9元到手1500g，拍一发六，快戳直播间！"
+        }
+      ],
+      "production": {
+        "ai_shots": [
+          1,
+          2,
+          5
+        ],
+        "ai_persons": "三位不同原创年轻帅气男主，视觉25–35岁；动作、布景与机位分别设计，克制油塌或自然干爽，妻子互动自然",
+        "playback_rate": 1.5,
+        "cta_override_config": "config/qingyang/huxi.json:task_overrides_20261202_B04",
+        "wordart": [
+          "去屑也控油",
+          "头皮畅呼吸",
+          "拍一发六"
+        ],
+        "transitions": [
+          "2→3短推近",
+          "3→4轻叠化",
+          "5→6短推近"
+        ],
+        "cta_push": "关键词开始轻推8%后停留，套组不裁切",
+        "new_sounds": false,
+        "stickers": true,
+        "decorative_effects": false,
+        "bulk_requirement": "各段按已审语义开启AI改写，产品名/专业术语/机制事实保持；S3/S4/S6实拍按匹配语义与套组随机组合。当前AI数量与复用方式按references/aigc-standards.md最新素材池要求，不复制demo整份草稿。",
+        "cta_arrow": {
+          "category": "戳直播间头像-箭头",
+          "sticker_id": "6b080104c86bb476fa00701c",
+          "scope": "只在CTA段出现，指向头像，保留原生整张透明画布默认位置",
+          "instruction": "这一批内容都可以用，但是还缺一点，就是点进直播间，要用贴纸箭头，指向头像。"
+        },
+        "playback_rate_scope": "V5历史样例仅AI三镜1.5倍、配音与实拍原速；后续按任务最新倍速要求。"
+      }
+    },
     {
       "id": "Y26-1102-B01",
       "kind": "用户确认",

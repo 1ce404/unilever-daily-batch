@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖 common 的人审与 demo 许可校验；依赖 review_doc 的三道人审记录；依赖 lint_copy 的文案、画面计划与改写闸门。
-[OUTPUT]: 验证三道人审顺序、文案指纹失效、单条 demo 许可边界、画面计划与平台改写闸门。
+[OUTPUT]: 验证人审顺序、文案指纹失效、单条 demo 许可边界、画面计划、平台改写闸门与交付命名。
 [POS]: tests 的本地门禁回归；平台操作走 MCP，本文件不调平台。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import brief_card
 import review_doc as rd
-from common import load_config, aigc_problem, approval_problem, copy_hash, demo_first, demo_problem, permits_preview
+from common import load_config, aigc_problem, approval_problem, copy_hash, demo_first, demo_problem, permits_preview, delivery_name
 from lint_copy import lint_pools, lint_rewrites, lint_script, lint_visual_plan
 
 PRODUCT = {'full_name': '清扬控油蓬松洗发水', 'name_aliases': ['清扬控油蓬松洗发水'],
@@ -25,6 +25,39 @@ def brief(tags=None):
          'segments': [{'id': '1', 'role': '钩子', 'text': '开头', 'visual_tags': tags or ['产品外观']}]}
     b['approval'] = {'by': '用户', 'note': '通过', 'copy_hash': copy_hash(b)}
     return b
+
+
+class DeliveryNamingTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = load_config('qingyang')
+        self.b = brief()
+        self.b.update(brief_id='1203-B07', product_key='huxi', date='2026-12-03',
+                      direction='AI剧情演绎（夫妻对话）')
+        self.b['segments'][0]['text'] = '衣领理好了，刘海还没理顺。'
+
+    def test_schedule_direction_and_first_clause(self):
+        self.assertEqual(delivery_name(self.cfg, self.b, [self.b]),
+                         '261203-TZ-控油樱花1500g-AIGC-剧情演绎-夫妻对话-衣领理好了')
+
+    def test_explicit_direction_and_keyword_override(self):
+        self.b.update(direction_core='价格优惠（机制）', direction_detail='机制优惠：货架、超市，丰富场景',
+                      delivery_keyword='货架怎么选')
+        self.assertEqual(delivery_name(self.cfg, self.b, [self.b]),
+                         '261203-TZ-控油樱花1500g-AIGC-价格优惠（机制）-机制优惠：货架、超市，丰富场景-货架怎么选')
+
+    def test_task_single_bottle_mechanism_does_not_change_product_config(self):
+        self.b.update(delivery_product_naming='青少年单瓶', delivery_grams='650g',
+                      direction_core='香味种草', direction_detail='海盐味道',
+                      delivery_keyword='清新海盐香')
+        self.assertEqual(delivery_name(self.cfg, self.b, [self.b]),
+                         '261203-TZ-青少年单瓶650g-AIGC-香味种草-海盐味道-清新海盐香')
+        self.assertEqual(self.cfg['products']['huxi']['naming_grams'], '1500g')
+
+    def test_video_suffix_is_natural_number(self):
+        self.cfg['delivery_naming'] = self.cfg['delivery_video_naming']
+        self.b['delivery_no'] = 12
+        self.assertEqual(delivery_name(self.cfg, self.b, [self.b]),
+                         '261203-TZ-控油樱花1500g-AIGC-剧情演绎-夫妻对话-衣领理好了-12')
 
 
 class ReviewGateTest(unittest.TestCase):
