@@ -8,7 +8,7 @@ SKILL.md 只放流程和铁律；细节写在这里。
 
 成员清单
 - aigc-production.md: 人物 AIGC 静帧审批、图生视频、风险处理与分镜入库；差异计划、失败接续、CR 首帧参数与交付。
-- aigc-standards.md: AIGC 内容标准；标签、各品牌要求、清扬原创人物、自然动作与四条分镜素材池。
+- aigc-standards.md: AIGC 内容标准；标签、各品牌要求、按交付数扩充的分镜素材池、清扬原创人物与自然动作。
 - lux-production-qc.md: 力士批量执行规则；文案、素材池、字幕、花字、声音、结尾引导、AI 钩子、质检。阈值在 `config/quality/lux.json`。
 - mcp-flow.md: Clipo Remix MCP 生产步骤；异步规则、脚本 JSON 结构、建脚本、生成、改写闸门、渲染、审核、交付、AIGC 素材、返工。
 - mcp-gaps.md: MCP 能力缺口与现行绕法；补上后删条目。

@@ -2,8 +2,8 @@
 # [INPUT]: 依赖 Python 标准库读取配置、解析表格与计算文案指纹。
 #          通过 lark-cli 读取飞书文档；读取品牌、产品配置与金标脚本。
 # [OUTPUT]: 提供配置合并、卡审库读取、飞书读取、表格解析、分句与字幕宽度计算。
-#           提供 brief 筛选、文案、AIGC 素材与 demo 人审校验、单条 demo 委托许可、品牌文件命名；demo 默认开启。
-#           提供平台脚本标题、分享名与分组名（video_title / delivery_name / group_name），MCP 建稿与分享照抄。
+#           提供 brief 筛选、单稿交付上限、文案、AIGC 素材与 demo 人审校验、单条 demo 委托许可、品牌文件命名；demo 默认开启。
+#           提供单脚本交付上限、按交付数计算AI分镜素材池下限、平台脚本标题与分享/分组名。
 #           分享名支持任务产品机制 delivery_product_naming / delivery_grams、明确的关键词与分类；缺省读产品配置和排期。
 # [POS]: scripts 的共享规则底座；排期、文案与人审命令依赖它。平台操作由 Clipo Remix MCP 完成，本文件不调平台。
 #        人审凭据绑定文案指纹，防止改稿沿用旧批准。
@@ -18,6 +18,14 @@ import subprocess
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
+MAX_SCRIPT_DELIVERIES = 20
+
+
+def ai_pool_minimum(deliveries):
+    """Minimum distinct usable AI sources per shot for a batch of deliverable videos."""
+    if type(deliveries) is not int or deliveries < 1:
+        raise ValueError("交付数量必须是正整数")
+    return max(4, (deliveries * 4 + 9) // 10)
 
 
 def load_config(path_or_key):
@@ -179,8 +187,22 @@ def permits_preview(brief):
             and a.get("review_pending") is True)
 
 
+def script_quantity_problem(brief):
+    quantity = brief.get("quantity")
+    if quantity is None:
+        return None
+    if type(quantity) is not int or quantity < 1:
+        return "单脚本交付数量必须是正整数"
+    if quantity > MAX_SCRIPT_DELIVERIES:
+        return f"单脚本交付需求 {quantity} 条超过上限 {MAX_SCRIPT_DELIVERIES} 条，必须拆稿"
+    return None
+
+
 def approval_problem(brief):
     """Why this brief may not go to Clipo. Demo-only permission never changes approval."""
+    quantity_issue = script_quantity_problem(brief)
+    if quantity_issue:
+        return quantity_issue
     if permits_preview(brief):
         return None
     if brief.get("status") != "approved":
@@ -300,8 +322,9 @@ def delivery_name(cfg, brief, briefs):
     clause = re.split(r"[，,。！？!?；;、]", ((voiced(brief.get("segments")) or [{}])[0]).get("text", ""))[0]
     first = brief.get("delivery_keyword") or re.sub(r"[^一-鿿A-Za-z0-9]", "", clause)[:5]
     direction = (brief.get("direction") or "").translate(str.maketrans({"（": "(", "）": ")", "｜": "|", "/": "|"}))
-    direction_core = brief.get("direction_core") or direction.split("(", 1)[0]
-    direction_core = re.sub(r"^(?:aigc|ai)\s*", "", direction_core, flags=re.I)
+    direction_core = brief.get("direction_core")
+    if not direction_core:
+        direction_core = re.sub(r"^(?:aigc|ai)\s*", "", direction.split("(", 1)[0], flags=re.I)
     detail_match = re.search(r"\(([^()]*)\)", direction)
     direction_detail = brief.get("direction_detail") or brief.get("direction_note") or (detail_match.group(1) if detail_match else "")
     name = fmt.format(yy=brief["date"][2:4], yymmdd=brief["date"].replace("-", "")[2:], date=day(brief),

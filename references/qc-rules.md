@@ -23,6 +23,7 @@ QC 标准原文：https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb（`f
 [ ] 渲染状态 success，output_url 可下载
 [ ] review.result == "pass"（用户接管检查时以记录的原话代替）
 [ ] 草稿 main 轨无 banned_footage_words / banned_footage_files 命中
+[ ] 同稿产品实拍整批组合不重复，相邻成片至少两个产品实拍分镜换合格源；不可达的例外有用户记录
 [ ] 「内容由AI生成」按 watermark 配置；ai_only 时只盖 AI 镜头，右下角
 [ ] 音量按产品 config：口播、BGM、音效
 [ ] 花字出场有配套短音效
