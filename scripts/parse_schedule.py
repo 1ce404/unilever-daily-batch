@@ -2,6 +2,7 @@
 """Turn one day of the schedule doc into brief stubs (one brief per `brief_size` videos).
 
     python3 scripts/parse_schedule.py --config qingyang --run runs/20261030 --date 2026-10-30
+    python3 scripts/parse_schedule.py --config qingyang --run runs/20261030 --date 2026-10-30 --brief-size 15
 
 Reads  runs/<day>/sources/schedule-<brand>.txt (old runs: schedule.txt), or config.daily_quota for brands without a schedule doc (LUX).
        config.schedule_format "weekly" (AHC, user 11-18): one `# MMDD-MMDD` block per week, rows 品类 × 结构 × 数量;
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import load_config, parse_table
+from common import MAX_SCRIPT_DELIVERIES, load_config, parse_table
 
 COLS = {"日期": "date", "店铺": "store", "内容方向": "direction", "测试卖点": "selling_point",
         "测试人群": "audience", "数量": "quantity", "总交付数量": "total"}
@@ -113,9 +114,13 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--date", required=True, help="YYYY-MM-DD")
     ap.add_argument("--product", help="only write briefs for this product key (numbering stays the same)")
+    ap.add_argument("--brief-size", type=int, help="videos per script for this run; default config.brief_size, maximum 20; ask whether to add scripts before using 16-20")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    size = args.brief_size if args.brief_size is not None else cfg["brief_size"]
+    if not 1 <= size <= MAX_SCRIPT_DELIVERIES:
+        ap.error(f"--brief-size 必须在 1 至 {MAX_SCRIPT_DELIVERIES} 之间")
     run = Path(args.run)
     day = date.fromisoformat(args.date)
     if cfg.get("daily_quota"):
@@ -139,7 +144,7 @@ def main():
     (run / f"schedule-{cfg['brand_key']}.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
     bdir = run / "briefs"
     bdir.mkdir(exist_ok=True)
-    size, n = cfg["brief_size"], 0
+    n = 0
     for row in rows:
         pk = row.get("product_key") or product_key(cfg, row.get("store", "")) or product_key(cfg, row.get("direction", ""))
         for j in range(math.ceil(row["quantity"] / size)):

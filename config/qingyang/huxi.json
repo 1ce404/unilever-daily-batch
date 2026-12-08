@@ -182,5 +182,21 @@
   "aigc_notes": [
     "外貌（用户 11-18）：所有出镜角色（主角、配角、男女）都要帅哥美女，五官端正、气质干净、看着顺眼；但要像生活里真实的好看普通人，不要明显脸谱：不要网红脸、整容脸、AI 精修脸，不要千篇一律的标准偶像脸、尖下巴大眼、过度磨皮、浓妆和完美对称，也不复刻明星。不同角色、不同视频之间脸要有区别"
   ],
-  "_aigc_notes_note": "用户 11-24 瘦身：只管 AIGC 画面的规则从 rules 移到这里，写稿任务卡不再打印；生成计划时对照这里和 references/aigc-standards.md"
+  "_aigc_notes_note": "用户 11-24 瘦身：只管 AIGC 画面的规则从 rules 移到这里，写稿任务卡不再打印；生成计划时对照这里和 references/aigc-standards.md",
+  "task_overrides_20261202_B04": {
+    "scope": "1202-B04夫妻方向及本次10条生产；不覆盖其他方向默认规则",
+    "by": "用户",
+    "instruction": "对的，使用“两大瓶＋两小瓶＋樱花补充袋＋粉色小瓶”的CTA实拍”，用最新版skill的“男控油500g×2＋女樱花200g＋男控油100g×2＋Citrine粉色100g，共六瓶1500g；79.9元，拍一发六。”。口播不要错",
+    "product_footage_tag": "产品外观",
+    "cta_footage_tag": "CTA",
+    "cta_visible_arrangement": "两大瓶＋两小瓶＋樱花补充袋＋粉色小瓶",
+    "spoken_mechanism": [
+      "79.9元到手1500g",
+      "拍一发六"
+    ],
+    "note": "本次用户明确选材覆盖旧无补充袋画面限制；价格/总量/拍一发六不变，不念补充装，不据画面新增赠品或展开规格。夫妻人物允许妻子出镜，画面标准见references/aigc-standards.md当前夫妻方向。",
+    "cta_source_segment_id_demo": "6adb50ef5772ef9c43bab493",
+    "cta_selection": "当前demo参考单条源；量产在同机制、同套组构成的合格CTA实拍内随机选择，不锁这一文件"
+  },
+  "naming_product": "控油樱花"
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 [INPUT]: 依赖 common 的品牌事实、已审文案、卡审库与句长工具。
-[OUTPUT]: 提供底稿与平台改写的合规检查；产品配了 review_blocks 时按卡审库拦文案（high 报错，mid/low 提醒）；
+[OUTPUT]: 提供单稿交付上限、底稿与平台改写的合规检查；产品配了 review_blocks 时按卡审库拦文案（high 报错，mid/low 提醒）；
           正面干净、干爽与时间顺序不算负面或极限词；开头切片可复用，不要求素材数量匹配交付条数。
 [POS]: scripts 的机械文案门禁；review_doc 与 brief_card 复用；--rewrites 检查 MCP 读回的平台改写，不改输入文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -26,7 +26,7 @@ from itertools import combinations
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import seg_alts, voiced, day_briefs, display_len, out_name, load_config, load_gold, normalize_copy, split_clauses, visible_len, review_blocks
+from common import seg_alts, voiced, day_briefs, display_len, out_name, load_config, load_gold, normalize_copy, split_clauses, visible_len, review_blocks, script_quantity_problem
 
 PRICE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*元|拍[一二三四五六七八九十\d]+发[一二三四五六七八九十\d]+|\d+\s*[gG克]")
 
@@ -129,6 +129,9 @@ def lint_visual_plan(segs, product):
 
 def lint_brief(brief, cfg):
     issues = []
+    quantity_issue = script_quantity_problem(brief)
+    if quantity_issue:
+        issues.append(("error", quantity_issue))
     pk = brief.get("product_key")
     if pk not in cfg["products"]:
         return [("error", f"product_key={pk!r} 不在配置里")]

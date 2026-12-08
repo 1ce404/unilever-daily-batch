@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ---------- 文件契约 ----------
 # [INPUT]: 依赖 common 的配置、范本与卡审库；依赖 lint_copy 的历史文案；读取 $R/platform/ 下 MCP 存下的平台写稿规则。
-# [OUTPUT]: 输出逐 brief 写稿任务卡；说明默认标签随机、用户指定才固定素材；平台提示词无「分段文案」小节时按标题列出原文条目。
+# [OUTPUT]: 输出逐 brief 写稿任务卡；说明实拍默认标签随机、AI分镜按交付数备池；平台提示词无「分段文案」小节时按标题列出原文条目。
 # [POS]: scripts 的写稿上下文入口；不代写文案，不调平台；平台提示词由 Agent 经 MCP 读取后落盘。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """④ Print one page per brief with everything the agent needs to write it the team's way (references/writing.md).
@@ -26,7 +26,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import SKILL_DIR, day_briefs, load_config, load_gold, review_blocks, voiced
+from common import SKILL_DIR, ai_pool_minimum, day_briefs, load_config, load_gold, review_blocks, voiced
 from lint_copy import earlier_copy, seg_text
 
 
@@ -97,7 +97,8 @@ def card(cfg, run, brief, today):
     if sp.get("must_mention"):
         out.append(f"  卖点必须出现：{'、'.join(sp['must_mention'])}（第一次讲卖点那句要带产品全名）")
     out.append("  每句写 2~3 个说法（主版 text + alt），语气各一版：口语带情绪 / 正常叙述 / 偏书面。③⑤ 可以沿用固定说法")
-    out.append("  画面默认只写 visual_tags，平台从标签下全部素材随机选片；用户明确指定才固定素材或限定素材池。开头切片可重复，不自动换片或因重复补素材。")
+    out.append("  非AI实拍默认用 visual_tags 从合格素材初选；同稿产品实拍整批组合不重复，相邻成片至少两镜换合格源，生成后回读绑定。用户指定源按要求固定。")
+    out.append(f"  若使用 AI 分镜：本稿交付 {brief['quantity']} 条时，每个 AI 分镜至少准备 {ai_pool_minimum(brief['quantity'])} 条有明显差异的合格源；产品实拍按分镜语义从合格候选轮换，不套用 AI 配比。")
     if prod.get("audience_note"):
         out.append(f"\n受众 / 口吻：{prod['audience_note']}")
     if prod.get("rules"):

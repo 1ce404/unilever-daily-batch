@@ -119,9 +119,9 @@ python3 -I scripts/lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.
 
 ## ⑥ 量产与补位
 
-1. `review_doc.py gate --brief <id> --stage bulk` 通过后再生成。
-2. `clipo-remix:generate_video_cuts(script_id, quantity=缺口)`。条数 = 排期数 − 已合格数，不双倍产。
-3. 新 cut 重复第 6–11 步。缺几条补几条。
+1. `review_doc.py gate --brief <id> --stage bulk` 通过后再生成；单稿需求超过15条，先按用户对增稿与否的选择分配；单稿交付上限20条。
+2. `clipo-remix:generate_video_cuts(script_id, quantity=缺口)`。条数 = 该稿目标交付数 − 已合格数（含demo），不双倍产。
+3. 新 cut 先执行第 6–8 步，并按交付顺序回读产品实拍真实源片；依据 [writing.md 的非AI产品实拍规则](writing.md#6-每句配什么画面)核对整批组合与相邻换源分镜数，不达标先换合格源。再执行第 9–11 步质检、渲染和审核。缺几条补几条。
 
 ## ⑦ 交付
 

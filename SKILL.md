@@ -22,7 +22,7 @@ description: 联合利华（清扬、力士、AHC、HC、多芬、力士沐浴�
 ## 流程
 
 ```
-① 看排期 → ② 写脚本 → ③ 人审 ⏸ → ④ AIGC 素材（要用才做）→ 人审 ⏸ → ⑤ 1 条 demo → 人审 ⏸ → ⑥ 量产 → ⑦ 交付
+① 看排期 → ② 写脚本 → ③ 人审 ⏸ → ④ AIGC 静帧 → 人审 ⏸ → 图生视频素材 → 人审 ⏸ → ⑤ 1 条 demo → 人审 ⏸ → ⑥ 量产 → ⑦ 交付
 ```
 
 每步调哪个 MCP 工具、参数形状见 [mcp-flow.md](references/mcp-flow.md)。
@@ -36,13 +36,13 @@ description: 联合利华（清扬、力士、AHC、HC、多芬、力士沐浴�
 
 **③ 脚本人审 ⏸**：`review_doc.py render` 出待审稿，停下等。用户通过后 `review_doc.py approve --brief <id> --by 用户 --note "<原话>"`；飞书审完用 `sync --doc <链接>`。
 
-**④ AIGC 素材**（`visual_tags` 有「AI」开头标签时）：写生成计划，标签统一「AI-MMDD-素材方向」，报条数后生成。标准见 [aigc-standards.md](references/aigc-standards.md)，流程见 [aigc-production.md](references/aigc-production.md)。
+**④ AIGC 素材**（`visual_tags` 有「AI」开头标签时）：每个拟生成的AI视频分镜先产出对应静帧，等用户确认人物、场景与痛点表达后，再用已确认静帧图生视频，随后提交素材人审。静帧未审不提交动态生成，静帧通过不代替动态人审。已有明确确认的静帧可沿用，不重复要求确认；只重做用户点名的序号，保留其他已认可素材。批量生产的每个AI分镜按交付数量扩池，最低配比与差异标准见 [aigc-standards.md](references/aigc-standards.md)。标签统一「AI-MMDD-素材方向」，报静帧与视频条数后执行。清扬活人感写法见其中「清扬自然简洁AI镜头」；静帧审批、图生视频与风险处理见 [aigc-production.md](references/aigc-production.md#静帧先行用户2026-12-03)。
 
-**⑤ demo ⏸**：`review_doc.py gate --stage demo` 通过才建脚本、出 1 条。通过后 `review_doc.py approve-demo`。只有用户明说「不用 demo」才写 `"demo_first": false` 并记原话。
+**⑤ demo ⏸**：`review_doc.py gate --stage demo` 通过才建脚本、出 1 条。通过后 `review_doc.py approve-demo`。已确认demo续产与多段CTA换源，按 [rework.md](references/rework.md#已确认demo续产与cta多段换源2026-12-02) 执行。只有用户明说「不用 demo」才写 `"demo_first": false` 并记原话。
 
-**⑥ 量产**：`review_doc.py gate --stage bulk` 通过后，在同一脚本上生成，条数 = 排期数 − 已合格数。缺几条补几条，不双倍产。
+**⑥ 量产**：一稿交付几条按产品排期和用户需求确定，8条、10条、15条都可；1:10只是常见规划值，不是下限或固定倍率。单稿需求超过15条时，先问用户是否增加脚本；已有明确选择不重复问。单稿交付绝不超过20条，超出必须拆稿。`review_doc.py gate --stage bulk` 通过后，同稿只补交付缺口，已合格demo计入交付数，不双倍产。产品实拍的跨成片换源与组合核对见 [writing.md](references/writing.md#6-每句配什么画面)。
 
-**⑦ 交付**：按 [qc-rules.md 的交付闸门](references/qc-rules.md#交付闸门)逐条打勾；当天一个品牌一个分组，每 10 条一个分享，回读条数；下载到 `本地交付/YYYYMMDD-品牌/`。
+**⑦ 交付**：清扬成片命名严格按config的delivery_video_naming，内容方向/细分取分类表对应栏，产品机制按当前任务，关键词取实际文案；分享与本地一致。按 [qc-rules.md 的交付闸门](references/qc-rules.md#交付闸门)逐条打勾；当天一个品牌一个分组，每 10 条一个分享，回读条数；下载到 `本地交付/YYYYMMDD-品牌/`。
 
 回复用户：每个 brief 的可交付数 / 排期数、驳回原因、本地目录；最后一段写链接，分组在前，每行「链接名：链接」。返工见 [rework.md](references/rework.md)。
 
@@ -56,7 +56,7 @@ description: 联合利华（清扬、力士、AHC、HC、多芬、力士沐浴�
 
 ## 铁律
 
-1. **三道人审**：脚本、AIGC 素材、demo。每道都要用户原话；Agent 不自己标通过，`gate` 不过不提交。
+1. **人审节点**：脚本、AIGC 静帧、动态素材、demo。每项分别记录用户原话；静帧审批按素材计划保存，Agent 不自己标通过，`gate` 不过不提交。
 2. **花钱前报数**：生成成片或素材前先报品牌、brief、条数，不超过缺口。
 3. **事实只来自 config 和当天资料**：平台改写违规按驳回处理。
 4. **不改共享配置和素材**：产品、素材、提示词、客户文档未经授权不改；授权后改前备份到 `$R/backup/`，改后回读。
