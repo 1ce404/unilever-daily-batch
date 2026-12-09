@@ -5,12 +5,7 @@
     "schedule": null,
     "recent_scripts": "https://tezign.feishu.cn/wiki/D1EOw4Y1Hi3CNUkmf51c1Kh5nFe",
     "history_scripts": "https://tezign.feishu.cn/wiki/JC0cwK32kilC3bkBVKOcYz2unlx",
-    "qc": "https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb",
-    "recent_scripts_section": "LUX 1.0",
-    "qc_custom_sections": [
-      "Lux1.0",
-      "Lux（精油、香氛、水润）"
-    ]
+    "recent_scripts_section": "LUX 1.0"
   },
   "daily_quota": [
     {
@@ -35,113 +30,15 @@
     "小香瓶": "mist",
     "mist": "mist"
   },
-  "banned_words": {
-    "error": [
-      "修护",
-      "修复",
-      "修回来",
-      "原价",
-      "拉满",
-      "性价比",
-      "首选",
-      "唯一",
-      "顶级",
-      "国家级",
-      "最高级",
-      "全网",
-      "领先",
-      "史上",
-      "最低价",
-      "历史最低",
-      "立即见效",
-      "立刻见效",
-      "一次解决",
-      "秒变",
-      "根治",
-      "治疗",
-      "国际",
-      "养生",
-      "头皮健康"
-    ],
-    "warn": [
-      "长效",
-      "持久",
-      "临床",
-      "专家",
-      "医生",
-      "伪体香"
-    ],
-    "regex_error": [
-      "最(?!近|后|初|终|早|晚)",
-      "第一(?!次|步|眼|天|口)",
-      "(?<![第\\d.])\\d+\\s*(小时|天|周)"
-    ],
-    "scene_warn": [],
-    "regex_warn": [
-      "(?<![第每])[一二三四五六七八九十两几]+\\s*(个)?(小时|天|周)(?!天|下来|到晚)"
-    ]
-  },
-  "copy_limits": {
-    "clause_hard_max": 20,
-    "clause_warn_max": 12,
-    "clause_warn_min": 1,
-    "combo_chars_min": 75,
-    "combo_chars_max": 150,
-    "chars_per_second": 5.5,
-    "_note": "整条 75~150 字（约 15~25 秒，实测 5.5 字/秒含气口）",
-    "history_days": 7,
-    "name_not_before": 2,
-    "_name_note": "用户 11.04：产品名尽量不在前两段出现（前面先讲头发状态）；说到产品的那一句要说完整产品名，不能用「这瓶」「它」代替",
-    "_clause_note": "短句按显示宽度算（汉字 1、半角字母数字 0.5）：> 12 提醒（单屏一行，团队字幕规范是 12），> 20 报错",
-    "opening_similar_max": 0.5,
-    "_opening_note": "用户 11.05：照团队写法，卖点句、机制 + CTA 句本来就跨 brief 复用（团队 1029/1102 稿就是这样），只比开头两句：去掉产品名、卖点术语、机制后，和范本 / 近 7 天同产品 / 当天其它稿相似度超过 50% 报错；同一天第一句开头 4 个字一样报错"
-  },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "open_questions": [],
   "review": {
     "doc_parent_token": null,
     "notify_chat_id": null
   },
-  "_products_note": "每个产品一个文件：config/lux/<product_key>.json（jingyou 精油香氛洗发水 / mist 小香瓶）",
-  "watermark": {
-    "add": true,
-    "position": "bottom_right",
-    "_note": "用户 11-06：清扬和力士的视频右下角都要加「AI生成」合规水印（平台生成参数 add_compliance_watermark / compliance_watermark_position）",
-    "mode": "global",
-    "_mode_note": "11-09 平台新增 compliance_watermark_mode，默认 segments＝只给 AI 生成的切片打水印，我们的素材不是 AI 生成的，所以 11.9 力士 100 条全没水印。必须传 global（整片铺满）",
-    "ai_only": true,
-    "_ai_only_note": "用户 11-19：KP 客户强调非 AI 素材不加「内容由AI生成」角标；只在 AI 镜头的时段显示，位置右下角"
-  },
+  "_products_note": "产品子目录保存定位、命名与历史事实；当前机制、标签、创作和审核口径取平台与飞书当期原文。",
   "delivery_naming": "TZ-{yy}-{date}-{brand_tag}-{product_short}-brief{n}",
   "brand_tag": "LUX",
   "_delivery_naming_note": "用户 11-06：分享链接（交付文件夹）命名 TZ-26-1104-LUX-精油香氛-brief1，brief 号按日期、按产品各自从 1 升序；清扬写「清扬」，如 TZ-26-1106-清扬-控油蓬松-brief1",
-  "delivery_group_naming": "TZ-{yy}-{date}-{brand_tag}",
-  "banned_footage_words": [
-    "头皮屑",
-    "头屑",
-    "皮屑",
-    "白屑",
-    "明星",
-    "白大褂",
-    "医生",
-    "过敏",
-    "红疹",
-    "秃顶",
-    "脱发"
-  ],
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
-  "_qc_1116_note": "QC 1116 Part1 LUX 1.0：黑色衣服头屑画面不要（banned_footage_words 已有头屑）；不写具体时间（坚持用七天、持久3天）可说「清爽感持续很久」；香味不提「国际大师调制」；结尾引导直播间；性价比 / 拉满 / 第一 / 最是联合利华卡审点（都已在禁用词里）",
-  "bgm_volume": 0.2,
-  "_bgm_volume_note": "用户 11-19：力士 BGM 太小（平台默认 0.08，口播段峰值 0dB 时背景几乎听不到），提到 0.2",
-  "banned_footage_files": {
-    "ae192496cd3840d3a601150e45a2cd80.mp4": "用户 11-19 力士：质地镜头手心泛红有少量皮屑（平台审核却判通过），QC 不要头屑画面",
-    "6c37b012e9b64f3cb48b5896afe989d4.mp4": "用户 11-19 力士：平台审核判露脐暴露（厨房卷发美女展示身材），会被驳回"
-  },
-  "source_highlight_windows": {
-    "e757d8894aff467299d244def2478649.mp4": {
-      "start_seconds": 6.5,
-      "end_seconds": 11.5,
-      "reason": "用户2026-11-26退回空盘未出液准备段；已实际核验6.5至11.5秒连续出液。未实看其他区间不可扩充。"
-    }
-  }
+  "delivery_group_naming": "TZ-{yy}-{date}-{brand_tag}"
 }

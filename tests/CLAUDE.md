@@ -1,13 +1,9 @@
 # tests/
-> L2 | 父级: ../CLAUDE.md
 
-本模块以离线测试保护本地门禁；不调平台、不调 MCP。
+父级：[../CLAUDE.md](../CLAUDE.md)。离线回归，不调平台，不进行真实生成。
 
-成员清单
-- test_gates.py: 人审顺序、单稿20条上限与AI素材池配比、单条 demo 委托边界、gate 量产闸门；画面计划、平台改写闸门与清扬交付命名。
-- test_overview.py: 总排期日期、跨周与品线解析。
-- test_skill_budget.py: SKILL.md ≤ 7000 字符；脚本白名单（不加脚本）；脚本不直接调平台；产品 rules 不混 AIGC 外貌规则。
-- test_sync_skill.py: 真实 Git 源验证连续原地更新；不生成备份包，保留文件指纹与本地改动门禁。
-- CLAUDE.md: 测试目录地图。
-
-[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+- test_gates.py：真实人审记录、任务范围、配置修改指纹失效、素材与 demo 顺序、交付命名、完整平台口径。
+- test_overview.py：总排期日期、跨周与品线解析。
+- test_skill_budget.py：入口体积、现有七个脚本边界、配置 JSON 与产品身份。
+- test_sync_skill.py：原目录同步、删除已移除文件与本地修改保护。
+- test_schedule.py：10／15 拆分、余量、不同渠道／交期与本次请求隔离。

@@ -1,157 +1,58 @@
-# Clipo Remix MCP 生产步骤
+# Clipo Remix 生产流程
 
-服务 `https://clipo-remix.tezign.com/mcp`，工具名前缀 `clipo-remix:`。平台操作只用这些工具，不写代码调接口。工具做不到的记 [mcp-gaps.md](mcp-gaps.md)。
+阶段、停点与授权按 [技能入口](../SKILL.md)，参数摘要见 [platform.md](platform.md)。下文工具名不含环境前缀，以本轮实际工具定义为准。平台操作只用 MCP。
 
-## 目录
+## 脚本：brief 确认后直接建稿
 
-- [异步规则](#异步规则)
-- [脚本 JSON 真实结构](#脚本-json-真实结构)
-- [② 写稿前读平台规则](#-写稿前读平台规则)
-- [⑤ demo：建脚本到审核](#-demo建脚本到审核)
-- [⑥ 量产与补位](#-量产与补位)
-- [⑦ 交付](#-交付)
-- [④ AIGC 素材](#-aigc-素材)
-- [返工](#返工)
-- [平台共享数据](#平台共享数据)
+1. 按当前产品读取 `get_product` 与 `get_product_prompts(product_id, prompt_type="video_script_create")` 全文；只在写稿时按需读团队脚本。空 `prompt` 表示未配口径，按工具缺省并说明；读取失败报告阻塞。
+2. 按 [writing.md](writing.md) 写正文、分段和脚本级 `vo_rewrite_prompt`。用 `get_product().segment_tags` 及资源工具的真实返回填写画面、音色、字幕、BGM。建稿不先盘库存，也不把缺料当作不能写脚本的原因。
+3. `create_video_script(product_id,title,video,config,vo_rewrite_prompt,segments)` **顶层一次交齐六个字段** → `get_video_script(script_id)` 回读保存结果，记录 brief → `script_id`。不强制先建空稿再更新。
+4. 给完整脚本页链接与正文（简明分段或「段号／文案」表），等待对应脚本确认。技术参数留在平台脚本，用户要求时再展开。
 
-## 异步规则
+对话改稿：`get_video_script` 读全量 → 只改指定内容及确受影响配置 → `update_video_script(script_id, title, product_id, video, config, vo_rewrite_prompt, segments)` 整份回写 → 回读。省略字段会恢复默认；沿用原 `script_id`。改完交该份最新版正文，其他脚本不重置。不新增本地 QC 表、固定阈值检查或循环自检关卡。
 
-写工具只返回 id，按 id 读回到 `success` / `failed` 才算结束。
+脚本配完用 `get_video_script_visual_counts(script_id)` 一次读取各段供给，缺料只列受影响段、标签和用途。用户要看具体画面或明确要求查库时再 `search_video_segments`。不自动降低条件、跨产品选片或补料。新 AIGC 见 [aigc-production.md](aigc-production.md)。
 
-1. 提交前在 `$R/mcp/<brief_id>.json` 记意图：工具、参数摘要、条数、时间。返回后补 id。续跑先读它。
-2. `pending` / `running` 只等，不重提。超时或断线先读回；读回找不到就停下报告，不重复提交（会重复扣费）。
-3. 提交是异步的：同品牌所有 brief 一轮全部提交，不等上一条完成。
-4. 读整批状态用 `clipo-remix:list_video_cuts(product_id, limit=100)` 读第 1–2 页（列表按时间倒序，新批次在前），按 `script_id` 过滤。不逐条轮询。
-5. 带草稿的 `clipo-remix:get_video_cut` 每条约 27KB，每条 cut 只在出片后读一次。
-6. `output_url`、`video_url`、`cover_url` 是现签地址，过期重读，不当长期链接保存。
+## demo：只交本次混剪列表 ⏸
 
-## 脚本 JSON 真实结构
+前置是对应脚本已确认、需要的新素材已获人审，并获准做 demo。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
 
-以下是平台上一条生产脚本的实际结构（力士 1202-L01），写回时按这个形状：
+1. `generate_video_cuts(script_id, quantity=1)`，配置含水印均取脚本自身 `config`，保存 `job_id`。
+2. 用 `get_video_cut_generation(job_id)` 查询到终态；分页 `list_video_cut_generation_cuts(job_id,skip,limit)` 回查实际落库 `cut_id`。需要正文用 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴才加 `with_draft=true`。
+3. 给本次任务的混剪列表：`https://clipo-remix.tezign.com/dashboard/products/materials/cut-generations/{job_id}?product={product_id}`，标 brief、1／目标条数与「待你确认」，停下等待用户在平台预览后回对话确认。
 
-```json
-{
-  "title": "1202-L01-力士精油香氛洗发水-洗完就顺",
-  "product_id": "<产品 id>",
-  "video": {"aspect_ratio": "9:16", "fps": 30, "width": 1080, "height": 1920},
-  "config": {
-    "language": "中文",
-    "cover": {"mode": "random_frame", "files": []},
-    "subtitle_enabled": true,
-    "subtitle_style": {"version": "v2", "x": 0, "y": 310, "font_size": 36, "align": "center",
-                       "padding": 30, "style_ids": ["…5 个样式…"], "font_ids": ["…3 个字体…"]},
-    "shot_interval": 1.7,
-    "edit_type": "zoom_black_bg",
-    "bgm": {"mode": "ids", "volume": 0.2, "props": {"categories": [], "ids": ["…6 首…"]}},
-    "tts": {"volume": 1, "speech_rate": 1.4, "voices": [{"id": "…", "platform": "volcengine", "voice_type": "…"}]},
-    "sticker": null
-  },
-  "vo_rewrite_prompt": "# 用户要求\n- ……",
-  "segments": [
-    {
-      "id": "1", "type": "dubbing", "content": "审过的口播原文", "ai_rewrite": true,
-      "visual": {"mode": "material_segment", "props": {"tags": ["头发干枯毛躁"]}},
-      "transition": [], "effect": null, "sticker": null, "show_subtitle": true, "tts": null, "split_screen": null
-    }
-  ]
-}
-```
+**到这里结束 demo，不调用渲染、成片 AI 审核、分享或分享分组，不生成下载地址。** `output_status=pending`、尚无平台审核结论均为正常；用户看列表的人审不是 `review_video_cuts`。目标只有 1 条也先等这次确认。
 
-两个要点：
+用户明确点名要 demo 成片文件时，只按授权导出该条；未要求分享就不建分享，且不因此跳过 demo 人审或触发量产。明确不用 demo／共用代表样按原话保留适用范围；本地跳过 demo 须同时写 `demo_first=false` 与 `demo_skip_instruction` 原话，不能只改布尔值。
 
-- **画面有两种写法。** 默认 `{"mode": "material_segment", "props": {"tags": [...]}}`，平台在标签下全部素材随机选片。用户明确指定素材或限定候选时才写 `{"mode": "material_segment_ids", "props": {"segment_ids": [...]}}`。
-- **花字和音效挂在段上。** `effect: {"template_id": "...", "params": {"text": "一梳到底"}}`；`sound_effects: {"mode": "ids", "volume": 0.1, "props": {"category": "产品出场", "ids": [...]}}`。结尾箭头是 `sticker: {"mode": "category", "props": [{"category": "戳直播间头像-箭头", "position": "center", "x": 0, "y": 0, "scale": 1, "rotation": 0}]}`。
+本地在交脚本人审前将回读的 `product_id / script_id / video / config / vo_rewrite_prompt` 和分段正文同步到该 brief（正文用 `segments[].text`，画面配置也保留）；完整原文可另存 `platform_script`。生成任务与 demo cut id 记为 `job_id / demo_cut_ids`。继续生产前核平台版本与已确认内容一致，外部改动交回对应脚本，不混用旧确认。用户确认后可用 `review_doc.py approve-demo --brief <id> --by 用户 --note "<原话>"` 记录；修改只重做受影响 demo，被排除的旧 demo 不计目标。
 
-## ② 写稿前读平台规则
+## 补齐本批混剪
 
-| 工具 | 用法 |
-|---|---|
-| `clipo-remix:get_product(product_id)` | 产品能打开、描述、各标签切片数。标签为 0 的段画面会落空，告诉用户 |
-| `clipo-remix:get_product_prompts(product_id, "video_script_create")` | 原文存 `$R/platform/<key>-video_script_create.txt`，`brief_card.py` 读它 |
-| `clipo-remix:search_video_segments(query, product_id, tags)` | 用户指定素材或限定候选池时选片段 |
-| `clipo-remix:list_product_segments(product_id, tag)` | 核对某个标签下到底有几条可用素材 |
+用户通过 demo 并授权继续本批后：
 
-## ⑤ demo：建脚本到审核
+- 缺口 = 各 brief 目标 − **当前脚本版本、本批有效落库且去重的 `cut_id` 数**，包括保留的 demo。不要按审核通过数计算混剪缺口；不要累计旧批次、已删除、排除或旧版结果。
+- 复用对应且已落定的任务：`continue_video_cut_generation(job_id,quantity=本轮追加数)`；参数是追加条数，不是目标总数。先核脚本版本，改稿后的旧 cut 不混入新版目标。
+- 生成一轮全有全无、共享 600 秒预算；**每轮最多 10 条**，任务轮次与默认 10／AHC 15 条 brief 拆分无关。AHC 15 条保留 1 条 demo，先补 10 再补 4。
+- 每轮用生成状态和任务混剪列表回读实际结果，轮次落定才补下一轮。在途不重提，缺几条补几条。
 
-**0. 闸门**：`review_doc.py gate --brief <id> --stage demo`，exit 0 才继续。它同时打印脚本标题、分享名、分组名。
+**本次确认交付范围内所有 brief 都达到自己的混剪目标、生成任务均已落定、所需 demo 人审通过或被明确跳过，才进入下节。** 不能第一份 brief 齐就先渲染；用户明确分批交付或仅做混剪时按点名范围执行。
 
-**1. 取模板**（每个产品只做一次）：`clipo-remix:list_video_scripts(product_id)` 找到该产品最近一条脚本，`clipo-remix:get_video_script(script_id)` 读出 `config` 与各段挂的 `effect` / `sound_effects` / `sticker`。后续新脚本沿用同一份 `config`，不改音色。
+## 整批齐备后统一交付
 
-**2. 建脚本**：`clipo-remix:create_video_script(title, product_id)`。标题取闸门打印的值。
+在已有授权范围内顺序执行，不逐动作重复确认；明确暂停与范围限制按用户原话。
 
-**3. 整份写**：`clipo-remix:update_video_script(script_id, script)`。
+1. 按 brief／脚本／任务定本批目标清单，复用当前草稿已成功的导出；其余 `render_video_cuts(cut_ids,idempotency_key=本批本版稳定键)` → `get_render_jobs(job_ids)` 整批读到终态。每批 id 不超过 100。
+2. 只将已渲染成功的成片 `review_video_cuts(cut_ids)`，用任务列表的 `ai_review_status / ai_review_result / ai_review_reason` 或 `get_video_cut().review` 读取结论。排队不算 pass；标准、原因与判定以平台为准。
+3. **此时才按当前版本平台 pass 数计算交付缺口**。渲染失败只处理失败项；审核调用失败无判定，可按原任务状态恢复；reject 按平台原因处理。只修复／补位受影响项，新增项再渲染审核，不重做整批、不自动重走 demo。重复同因失败两次或补量后 pass 仍不增长就停下报告，变更共享口径或扩大预算须有相应授权。
+4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份），用户指定其他交付分包时遵照约定。分享名用 `common.delivery_name` 或品牌 `delivery_naming`，不因 API 每轮 10 条重拆业务 brief。
+5. 同品牌当天分组先 `list_video_share_groups` 找已有，没有再 `create_video_share_group`；分享 `create_video_share` 带真实 `product_id / script_id` 归属及 `group_id`。更新分组清单先读全量再整份交回，保留本次范围外成员。demo 不预建空分组。
+6. `get_video_share` 核视频清单与条数，`get_video_share_group` 核成员；回读的 `share_url` 才是交付链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
 
-- 段数 = brief 段数；每段 `content` 逐字等于审过的文案，`ai_rewrite: true`。
-- `visual` 按上面的两种写法之一。
-- `vo_rewrite_prompt` 的「# 用户要求」写禁用词、`keep_terms`、各段 `alt`。
-- `config` 原样沿用模板。
+回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。
 
-**4. 回读核对**：`clipo-remix:get_video_script(script_id)`。段数一致、每段一字不差、每段 `ai_rewrite` 为真。不一致就停，报给用户，不生成。
+## 恢复与进度
 
-**5. 生成**：先报条数。`clipo-remix:generate_video_cuts(script_id, quantity, add_compliance_watermark=true, compliance_watermark_position="bottom_right", compliance_watermark_mode=<config watermark.mode>)`。demo 只出 1 条。
+保留 brief → 产品／脚本版本 → 生成任务／cut → 渲染任务／分享的对应关系。缺 id 时 `list_video_cut_generations(product_id,script_id)` 定位本批，再分页读任务混剪；范围不清就问范围，不猜 id、不从头生产。
 
-**6. 读回新 cut**：`clipo-remix:list_video_cuts(product_id)` 按 `script_id` 过滤，比提交前多出来的就是这批。
-
-**7. 改写闸门**：每条 `clipo-remix:get_video_cut(cut_id, with_draft=true)`，按 `overlay` 轨 clip id `s<段>-<序>` 把同段字幕按序号用「，」拼回该段口播，写进 `$R/mcp/rewrites.json`：`{cut_id: {"brief_id": "...", "texts": ["每段全文"]}}`。跑：
-
-```Bash
-python3 -I scripts/lint_copy.py --config $C --run $R --rewrites $R/mcp/rewrites.json
-```
-
-被拦的 cut 不渲染，记驳回原因。不用「，」拼接会把多句连成一句，误报短句超长。
-
-**8. 改草稿（一次渲对）**：`clipo-remix:update_video_cut(cut_id, draft)` 后 `clipo-remix:get_video_cut(cut_id, with_draft=true)` 回读。这一轮一次改完：
-
-- 音量：`audio` 轨 `bgm_volume`，`voiceover` 轨 `voice_volume`，`sound_effects` 轨 `sfx_volume`（产品 config 优先）。
-- BGM：配了 `bgm_categories` 时用 `clipo-remix:list_background_music` 从这些分类换。
-- 禁用画面：`main` 轨命中 `banned_footage_words` 或 `banned_footage_files` 的，换同标签下的合格素材，时长不变。
-- 角标：`watermark.ai_only` 时「内容由AI生成」只盖 AI 镜头，右下角。
-- `no_confetti` 为真时删礼花贴图，只留结尾箭头。
-- `clipo-remix:check_video_cut_assets(cut_id)` 报失效素材时先换。
-
-**9. 按 [qc-rules.md 的交付闸门清单](qc-rules.md#交付闸门)逐条自查**，不过的当场修。
-
-**10. 渲染**：`clipo-remix:render_video_cut(cut_id)` → `clipo-remix:get_render_job(job_id)` 到终态。失败只重提这一条。
-
-**11. 审核**：渲染成功的整批 `clipo-remix:review_video_cuts(cut_ids)`；用 `clipo-remix:list_video_cuts` 读 `review_status`，`clipo-remix:get_video_cut` 读 `review.result` / `review.reason`。
-
-**12. 发 demo**：`clipo-remix:create_video_share(cut_ids, title, group_id)`，标题加「demo待检查」。
-
-## ⑥ 量产与补位
-
-1. `review_doc.py gate --brief <id> --stage bulk` 通过后再生成；单稿需求超过15条，先按用户对增稿与否的选择分配；单稿交付上限20条。
-2. `clipo-remix:generate_video_cuts(script_id, quantity=缺口)`。条数 = 该稿目标交付数 − 已合格数（含demo），不双倍产。
-3. 新 cut 先执行第 6–8 步，并按交付顺序回读产品实拍真实源片；依据 [writing.md 的非AI产品实拍规则](writing.md#6-每句配什么画面)核对整批组合与相邻换源分镜数，不达标先换合格源。再执行第 9–11 步质检、渲染和审核。缺几条补几条。
-
-## ⑦ 交付
-
-1. 当天一个品牌一个分组：`clipo-remix:list_video_share_groups` 找同名；没有才 `clipo-remix:create_video_share_group(name)`。
-2. 每 10 条一个分享：`clipo-remix:create_video_share(cut_ids, title, group_id)`。
-3. 回读：`clipo-remix:get_video_share` 核条数，`clipo-remix:get_video_share_group` 核分享数。
-4. 下载：用 `clipo-remix:get_video_cut` 现签的 `output_url` 下载到 `本地交付/YYYYMMDD-品牌/`，核对文件数。
-5. 换版本用 `clipo-remix:update_video_share(share_id, cut_ids=...)`；改标题用 `title`；单条改名用 `clipo-remix:rename_share_video`。
-
-## ④ AIGC 素材
-
-1. `clipo-remix:generate_video_material(product_id, prompt, quantity, duration, ratio="9:16", generate_audio)`，每条单独计费，先报条数。
-2. `clipo-remix:get_material_generation(job_id)` 或 `clipo-remix:list_material_generations` 读到终态。
-3. 成功后成为切片：`clipo-remix:update_segments(segment_ids, tags=["AI-MMDD-素材方向"], tag_mode="replace", ai_generated=true)`；`clipo-remix:list_segment_task_statuses` 等理解完成。
-4. 不合格的：`update_segments(..., review_result="reject")` 或设 `expire_at`，不进素材池。删除不在工具面上。
-
-## 返工
-
-| 场景 | 做法 |
-|---|---|
-| 改某段口播 | 用户批准新稿后 `rewrite_video_cut_segment_voiceover(cut_id, segment_id, content)` → 重渲 → 重审 |
-| 去花字 / 换禁用源片 / 补角标 / 调音量 | `get_video_cut(with_draft=true)` 存原稿 → 改 draft → `clipo-remix:update_video_cut` → 回读 → 渲染 → 审核 |
-| 只改 BGM | 同上，只动 `audio` 轨；解码视频帧哈希全同才可沿用旧视觉检查 |
-| 换开头 | `clipo-remix:search_video_segments` 选新素材 → 只改第 1 段 main clip → 渲染 → 审核 |
-| 已交付分组换新版 | `clipo-remix:update_video_share` 换清单，旧独立分享保留 |
-| 只重审 | `review_video_cuts(cut_ids)`，不重新生成 |
-| 画标签重钉 | `clipo-remix:get_video_script` 存原稿 → `clipo-remix:update_video_script` 只改 `visual` → 回读 |
-
-## 平台共享数据
-
-`clipo-remix:update_product`、`clipo-remix:update_product_prompt`、`clipo-remix:update_segments`、`clipo-remix:create_effect_template`、`clipo-remix:update_effect_template` 改团队共用数据。先说清改什么，用户同意再做；原值存 `$R/backup/`，改后读回核对。
-
-[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+进度查询只读：混剪阶段报已生成、目标、demo 待确认／已确认、在途与缺口；交付阶段再报渲染、平台审核、分享、下载。每次异步查询间隔 5 秒，无变化逐步延至 30 秒；不在一段执行脚本里循环阻塞。没有后台任务凭据，不声称正在后台持续处理。

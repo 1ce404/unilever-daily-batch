@@ -19,7 +19,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import MAX_SCRIPT_DELIVERIES, load_config, parse_table
+from common import load_config, parse_table
 
 COLS = {"日期": "date", "店铺": "store", "内容方向": "direction", "测试卖点": "selling_point",
         "测试人群": "audience", "数量": "quantity", "总交付数量": "total"}
@@ -114,23 +114,39 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--date", required=True, help="YYYY-MM-DD")
     ap.add_argument("--product", help="only write briefs for this product key (numbering stays the same)")
-    ap.add_argument("--brief-size", type=int, help="videos per script for this run; default config.brief_size, maximum 20; ask whether to add scripts before using 16-20")
+    ap.add_argument("--brief-size", type=int, help="本次明确指定拆分；默认 config.brief_size（普通10／AHC15）")
+    ap.add_argument("--requests", help="本次需求 JSON 行数组，不修改共享品牌配置")
+    ap.add_argument("--delivery-date", help="用户确认的交付日期，不默认等同生产日期")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
     size = args.brief_size if args.brief_size is not None else cfg["brief_size"]
-    if not 1 <= size <= MAX_SCRIPT_DELIVERIES:
-        ap.error(f"--brief-size 必须在 1 至 {MAX_SCRIPT_DELIVERIES} 之间")
+    if size < 1:
+        ap.error("--brief-size 必须是正整数")
     run = Path(args.run)
+    run.mkdir(parents=True, exist_ok=True)
     day = date.fromisoformat(args.date)
-    if cfg.get("daily_quota"):
+    if args.requests:
+        rows = json.loads(Path(args.requests).read_text())
+        if not isinstance(rows, list) or not rows:
+            ap.error("--requests 必须是非空需求行数组")
+        for row in rows:
+            if not isinstance(row, dict) or row.get("product_key") not in cfg["products"]:
+                ap.error("每行必须有当前品牌的 product_key")
+            if type(row.get("quantity")) is not int or row["quantity"] < 1:
+                ap.error("每行 quantity 必须是正整数")
+            if not str(row.get("direction") or "").strip():
+                ap.error("每行 direction 必须是一句话脚本方向")
+            row.setdefault("section", "本次需求")
+            row.setdefault("section_notes", "")
+    elif cfg.get("daily_quota"):
         # brands without a schedule doc: the same products and counts every day (config.daily_quota)
         rows = [{"store": q.get("store", cfg["brand"]), "product_key": q["product"], "direction": q.get("direction", "日常"),
                  "selling_point": "", "audience": q.get("audience", ""), "quantity": q["quantity"],
                  "section": "daily_quota", "section_notes": q.get("note", "")} for q in cfg["daily_quota"]]
     elif "daily_quota" in cfg and not schedule_file(run, cfg).exists():
         raise SystemExit(f"{cfg['brand']} 没有排期表，config 的 daily_quota 也是空的：先问用户这次做哪些产品、各多少条，"
-                         f"填进 config/{cfg['brand_key']}.json 的 daily_quota")
+                         "用 --requests 提供本次需求，不修改共享 daily_quota")
     else:
         src = schedule_file(run, cfg)
         if not src.exists():
@@ -156,6 +172,8 @@ def main():
             stub = {
                 "brief_id": bid,
                 "date": args.date,
+                "delivery_date": row.get("delivery_date") or args.delivery_date or "",
+                "channel": row.get("channel", ""),
                 "brand": cfg["brand_key"],
                 "store": row.get("store", "").replace("\n", " "),
                 "product_key": pk,

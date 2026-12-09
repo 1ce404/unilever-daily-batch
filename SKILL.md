@@ -1,80 +1,60 @@
 ---
 name: unilever-daily-batch
-description: 联合利华（清扬、力士、AHC、HC、多芬、力士沐浴）千川与逛逛混剪视频的批量生产流程。它读取飞书排期、拆分 brief、写分镜脚本并提交人审，通过 Clipo Remix MCP 建脚本、生成成片、渲染、审核与交付，含 AIGC 素材补镜与返工。用户提到联合华利各品牌的日常批量出片、要看当天排期、审完稿子开始生产、查看生产进度或返工已交付成片时使用。
+description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的千川／逛逛批量混剪：读取排期、按 10 条（AHC 15 条）拆 brief、确认后直接建脚本并对话改稿，demo 混剪列表人审后补齐整批，再统一渲染、平台审核和分享。用于日常排期生产、续做、查进度和指定成片返工。
 ---
 
 # 联合利华批量混剪
 
-**文案由 Agent 写，成片由平台剪。** 本地脚本只管飞书排期、写稿上下文、文案门禁和人审记录；平台操作全部走 Clipo Remix MCP。文案事实只来自 `config/`。
+**确认 brief → 直接建稿、对话改稿 → demo 混剪列表人审 → 补齐整批混剪 → 统一渲染、平台审核、分享。**
 
-## 开工检查
+本技能管理业务阶段、数量与人审。QC 标准和判定由平台当前配置及审核结果决定；技能不维护本地 QC 清单、阈值、卡审库或成片自检门禁。
 
-- [ ] `python3 -I scripts/sync_skill.py --apply` 更新到 GitHub main，重读本文件。检测到本地改动时停止；在途任务不中途换版本
-- [ ] MCP 可达：调 `clipo-remix:list_workspaces`。调不通就停，报给用户，不改用代码调接口
-- [ ] 力士批量先读 [lux-production-qc.md](references/lux-production-qc.md)，阈值读 `config/quality/lux.json`
+## 执行与资料
 
-依赖：Python 3.9+（只用标准库）、`lark-cli`（读飞书文档，需先登录）、Clipo Remix MCP、ffmpeg（成片技术检查）。
+- 平台操作走当前环境的 Clipo Remix MCP，字段以本轮工具定义为准。平台不可达时报告阻塞，不改用代码调接口。
+- 有终端时，可在本技能目录用 `python3 -I scripts/<命令>.py`；运行资料放技能目录外的 `$R`，品牌 `$C` 为 `qingyang / lux / ahc / hc / dove / luxpc`。本地命令只辅助读资料、拆排期和记录人审。GEA 无终端时用飞书连接器及本次资源的读取入口，按相同流程执行，不要求本地文件或命令回执。
+- 本地安装开工前可用 `scripts/sync_skill.py --apply` 原地更新；有本地改动先保留并报告，在途生产保持原版本。不要在更新本技能源码时运行自更新。
+- `config/` 保留品牌映射、产品定位、历史事实与命名；它不是当前库存、机制或平台口径的证明。事实取 Remix 当前产品资料与飞书当期原文；价格、促销和已过期日期须重新核实。只读本阶段需要的资料。
+- 有 `video-remix` 时按需读其字段与组装分册；本业务的阶段与停点以这里为准。通用方案确认并入 brief 确认，不增加素材／包装确认表或 QC 对照表。独立使用的工具摘要在 [mcp-flow.md](references/mcp-flow.md) 与 [platform.md](references/platform.md)。
 
-在 skill 目录运行 `python3 -I scripts/<x>.py`。`$R` = `runs/YYYYMMDD`，`$C` = 品牌 key（`qingyang` `lux` `ahc` `hc` `dove` `luxpc`）。
+## 阶段与停止点
 
-品牌速查：清扬 `MMDD-Bxx`（2x / huxi / selenium，飞书日排期）· 力士 `Lxx`（jingyou / spray / mist，`daily_quota`）· AHC `Axx`（周排期，每结构 15 条）· HC `Hxx` / 多芬 `Dxx` / 力士沐浴 `Pxx`（每批问用户）。产品配置在 `config/<品牌>/<key>.json`，平台产品 id 是 `clipo_product_id`；开工前先看 `open_questions`。
+| 阶段 | 做什么 | 交回与下一步 |
+|---|---|---|
+| ① 当期需求 | 只读取产品、渠道、总条数、交期、脚本方向 | 信息齐就出 brief，不盘库存或提前规划制作 |
+| ② brief 确认 ⏸ | 四列：编号、生产条数、交付日期、一句话脚本方向 | 表上方交代产品、渠道、总条数与 brief 数；等用户确认 |
+| ③ 直接建稿、对话改稿 ⏸ | 每个已确认 brief 直接创建一份平台脚本 | 给脚本页和正文；按具体指令修改原脚本，等对应脚本确认 |
+| ④ 新 AIGC 素材（需要才做）⏸ | 按脚本实际缺口与用户要求处理 | 生成后给素材人审；用已有素材不加此步骤 |
+| ⑤ demo 混剪 ⏸ | 每 brief 默认只生成 1 条，给本次任务混剪列表 | 用户在平台预览后回对话确认；此阶段不渲染、不送成片审核、不建分享 |
+| ⑥ 补齐本批混剪 | demo 通过后，按实际落库混剪数补到各 brief 目标 | 本次确认范围的所有 brief 齐备前，不启动交付处理 |
+| ⑦ 统一处理与交付 | 整批齐备后按已授权范围渲染 → 平台审核 → 分享 | 回读条数和真实分享链接，按需求下载；不逐动作重复确认 |
 
-## 流程
+拆分仍为默认 **每 10 条一份，AHC 每 15 条一份**；不足一份的余量单列，同方向也按数量拆。产品、渠道、交期、原需求方向不同分别计算。用户明确指定其他拆法时按原话执行。见 [brief.md](references/brief.md)。
 
-```
-① 看排期 → ② 写脚本 → ③ 人审 ⏸ → ④ AIGC 静帧 → 人审 ⏸ → 图生视频素材 → 人审 ⏸ → ⑤ 1 条 demo → 人审 ⏸ → ⑥ 量产 → ⑦ 交付
-```
+## 两种数量与确认
 
-每步调哪个 MCP 工具、参数形状见 [mcp-flow.md](references/mcp-flow.md)。
+- **混剪缺口 = 目标数 − 本批有效落库混剪数**。保留使用的 demo 计入目标；10 条目标保留 1 条 demo，只再补 9 条。未渲染、未提交成片审核是正常状态，不按 pass 数补混剪。
+- **交付缺口 = 目标数 − 当前版本平台审核通过数**，只在交付阶段使用。去重 `cut_id`，不拿历史批次、已删／被排除／旧脚本版本、提交数或在途数充数。
+- 每个 brief 都达到混剪目标、关联生成任务落定、demo 人审通过或被用户明确跳过，才统一交付。目标仅 1 条也先等 demo 确认。用户明确分批交付、只做混剪或点名要 demo 成片文件时，只处理该明确范围；导出 demo 不等于人审通过或获准量产。
+- brief 确认授权直接创建对应初稿，不再问混剪方案或是否建稿；它不授权自动生成 demo。脚本、需要时的新素材和 demo 保留用户确认。已授权范围不重复问，用户暂停优先。
+- 改稿沿用原 `script_id`，只让受影响脚本重新确认；只改日期不重写。改条数按 10／15 重算受影响行，复用已有脚本，新增 brief 确认后建稿。
 
-**① 看排期**：`overview.py --run $R --date YYYY-MM-DD` 报今天各品线条数。用户要做时跑 `fetch_sources.py`、`parse_schedule.py --date ...` 拆出 brief。HC、多芬、力士沐浴的产品和条数先问用户。
+## 续做与边界
 
-**② 写脚本**
-- `clipo-remix:get_product_prompts(video_script_create)` 原文存 `$R/platform/<key>-video_script_create.txt`，再跑 `brief_card.py`。
-- 照任务卡写各段：`role` / `title` / `text` / `alt` / `visual_tags`。写法见 [writing.md](references/writing.md)。
-- 热梗写进 `keep_terms`。写完跑 `lint_copy.py`，错误清零。
+保留 brief → `product_id / script_id / job_id / cut_id` → 渲染任务／分享的对应关系、版本与当前阶段。先回查，结果不明不重提，已完成不重做。只问进度就只读，分别报告混剪、demo 确认、渲染、平台审核、分享和下载状态，不连带生产、不猜完成时间。
 
-**③ 脚本人审 ⏸**：`review_doc.py render` 出待审稿，停下等。用户通过后 `review_doc.py approve --brief <id> --by 用户 --note "<原话>"`；飞书审完用 `sync --doc <链接>`。
+产品资料、平台提示词、已有素材和客户文档未经明确授权不改；新素材按本次生成授权补必要标签。共享变更先留原值、改后回读。事实冲突交回用户，不编造卖点、机制、价格或 id。不新增本地平台调用脚本。
 
-**④ AIGC 素材**（`visual_tags` 有「AI」开头标签时）：每个拟生成的AI视频分镜先产出对应静帧，等用户确认人物、场景与痛点表达后，再用已确认静帧图生视频，随后提交素材人审。静帧未审不提交动态生成，静帧通过不代替动态人审。已有明确确认的静帧可沿用，不重复要求确认；只重做用户点名的序号，保留其他已认可素材。批量生产的每个AI分镜按交付数量扩池，最低配比与差异标准见 [aigc-standards.md](references/aigc-standards.md)。标签统一「AI-MMDD-素材方向」，报静帧与视频条数后执行。清扬活人感写法见其中「清扬自然简洁AI镜头」；静帧审批、图生视频与风险处理见 [aigc-production.md](references/aigc-production.md#静帧先行用户2026-12-03)。
+## 页面与参考
 
-**⑤ demo ⏸**：`review_doc.py gate --stage demo` 通过才建脚本、出 1 条。通过后 `review_doc.py approve-demo`。已确认demo续产与多段CTA换源，按 [rework.md](references/rework.md#已确认demo续产与cta多段换源2026-12-02) 执行。只有用户明说「不用 demo」才写 `"demo_first": false` 并记原话。
+Host：`https://clipo-remix.tezign.com`。demo 优先给 `/dashboard/products/materials/cut-generations/{job_id}?product={product_id}`；脚本给 `/dashboard/products/materials/scripts/{script_id}?product={product_id}`。链接写全、id 只取真实返回，标明 brief、已生成／目标和「待你确认」。用户的 demo 人审不是 `review_video_cuts`。
 
-**⑥ 量产**：一稿交付几条按产品排期和用户需求确定，8条、10条、15条都可；1:10只是常见规划值，不是下限或固定倍率。单稿需求超过15条时，先问用户是否增加脚本；已有明确选择不重复问。单稿交付绝不超过20条，超出必须拆稿。`review_doc.py gate --stage bulk` 通过后，同稿只补交付缺口，已合格demo计入交付数，不双倍产。产品实拍的跨成片换源与组合核对见 [writing.md](references/writing.md#6-每句配什么画面)。
-
-**⑦ 交付**：清扬成片命名严格按config的delivery_video_naming，内容方向/细分取分类表对应栏，产品机制按当前任务，关键词取实际文案；分享与本地一致。按 [qc-rules.md 的交付闸门](references/qc-rules.md#交付闸门)逐条打勾；当天一个品牌一个分组，每 10 条一个分享，回读条数；下载到 `本地交付/YYYYMMDD-品牌/`。
-
-回复用户：每个 brief 的可交付数 / 排期数、驳回原因、本地目录；最后一段写链接，分组在前，每行「链接名：链接」。返工见 [rework.md](references/rework.md)。
-
-## 提速
-
-- 同品牌多个 brief 并行建脚本、并行提交；读状态整批读。
-- **一次渲对**：渲染前把音量、禁用画面替换、角标改进同一份草稿，一次 `clipo-remix:update_video_cut`，一次回读。
-- 改写闸门、禁用画面不过的 cut 不渲染、不送审，直接补位。
-- demo 算在总数里；用户一次授权的范围不重复问。
-- 回复只写实数、阻塞点和下一步。已出片、审核通过、已分享、已下载分开报，不猜完成时间。
-
-## 铁律
-
-1. **人审节点**：脚本、AIGC 静帧、动态素材、demo。每项分别记录用户原话；静帧审批按素材计划保存，Agent 不自己标通过，`gate` 不过不提交。
-2. **花钱前报数**：生成成片或素材前先报品牌、brief、条数，不超过缺口。
-3. **事实只来自 config 和当天资料**：平台改写违规按驳回处理。
-4. **不改共享配置和素材**：产品、素材、提示词、客户文档未经授权不改；授权后改前备份到 `$R/backup/`，改后回读。
-5. **平台操作只用 MCP**：不写代码调接口。做不到时记进 [mcp-gaps.md](references/mcp-gaps.md)，报给用户，不绕路。
-6. **不加脚本**：`scripts/` 只有 8 个文件，测试锁定名单。新需求先用 MCP 和现有命令解决；确需新增先问用户。
-7. **一个品牌一天只由一个会话写入**。
-8. **规则只写一处**：卡审词进 `references/review-blocks/` 或 config，写法进 config，AIGC 进 aigc-standards，客户认可的脚本进 `gold/`。本文件只放流程和铁律。
-
-## 参考文件
-
-| 文件 | 什么时候读 |
+| 文件 | 读取时机 |
 |---|---|
-| [mcp-flow.md](references/mcp-flow.md) | 每一步的 MCP 工具与参数，脚本 JSON 结构 |
-| [qc-rules.md](references/qc-rules.md) | 交付闸门、四层检查、规则归属 |
-| [writing.md](references/writing.md) | 写分镜脚本 |
-| [lux-production-qc.md](references/lux-production-qc.md) | 力士批量 |
-| [aigc-standards.md](references/aigc-standards.md) | 写 AIGC 提示词 |
-| [aigc-production.md](references/aigc-production.md) | 生成与绑定 AIGC 素材 |
-| [rework.md](references/rework.md) | 返工、直接交付 |
-| [new-brand.md](references/new-brand.md) | 接入新品牌或新产品 |
-| [mcp-gaps.md](references/mcp-gaps.md) | MCP 缺什么、怎么绕 |
+| [brief.md](references/brief.md) | 排期读取、四列表、10／15 拆分与局部调整 |
+| [mcp-flow.md](references/mcp-flow.md) | 建稿、demo、整批补量、渲染审核与分享 |
+| [platform.md](references/platform.md) | 当前字段契约、口径、任务状态与页面 |
+| [writing.md](references/writing.md) | 实际写／改脚本时 |
+| [aigc-production.md](references/aigc-production.md) | 用户要新增 AI 素材时 |
+| [rework.md](references/rework.md) | 指定成片返工与异常恢复 |
+| [new-brand.md](references/new-brand.md) | 用户要求接入品牌／产品时 |

@@ -5,12 +5,8 @@
     "schedule": "https://tezign.feishu.cn/wiki/OY8iwoVfxiH0YikS2d6cPR1XnWf",
     "recent_scripts": "https://tezign.feishu.cn/wiki/D1EOw4Y1Hi3CNUkmf51c1Kh5nFe",
     "history_scripts": "https://tezign.feishu.cn/wiki/JC0cwK32kilC3bkBVKOcYz2unlx",
-    "qc": "https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb",
     "delivered_reference": "https://unilever.tezign.com/dam_enterprise/group/151509",
-    "recent_scripts_section": "清扬",
-    "qc_custom_sections": [
-      "清扬2x、控油呼吸瓶"
-    ]
+    "recent_scripts_section": "清扬"
   },
   "brief_size": 10,
   "store_to_product": {
@@ -21,111 +17,11 @@
     "Cyber": "selenium",
     "二硫化硒": "selenium"
   },
-  "banned_words": {
-    "error": [
-      "头皮闷堵",
-      "修护",
-      "修复",
-      "修回来",
-      "原价",
-      "拉满",
-      "性价比",
-      "源头",
-      "根源",
-      "首选",
-      "唯一",
-      "顶级",
-      "国家级",
-      "最高级",
-      "全网",
-      "领先",
-      "史上",
-      "最低价",
-      "历史最低",
-      "立即见效",
-      "立刻见效",
-      "一次解决",
-      "秒变",
-      "根治",
-      "治疗",
-      "防脱",
-      "生发"
-    ],
-    "warn": [
-      "长效",
-      "持久",
-      "养生",
-      "头皮健康",
-      "临床",
-      "专家",
-      "医生",
-      "OCT抑屑因子",
-      "抑屑因子"
-    ],
-    "regex_error": [
-      "最(?!近|后|初|终|早|晚)",
-      "第一(?!次|步|眼|天|口)",
-      "(?<![第\\d.])\\d+\\s*(小时|天|周)"
-    ],
-    "allow_exceptions": [
-      "双重酰胺修护组合"
-    ],
-    "scene_warn": [
-      "下班",
-      "上班",
-      "公司",
-      "工位",
-      "通勤",
-      "地铁",
-      "开会",
-      "约会",
-      "打球",
-      "球场",
-      "健身",
-      "沙发",
-      "回家",
-      "进门",
-      "饭局",
-      "吃饭",
-      "拍照",
-      "凑近",
-      "靠近",
-      "凑过",
-      "闻到",
-      "递东西"
-    ],
-    "regex_warn": [
-      "(?<![第每])[一二三四五六七八九十两几]+\\s*(个)?(小时|天|周)(?!天|下来|到晚)"
-    ]
-  },
-  "copy_limits": {
-    "clause_hard_max": 20,
-    "clause_warn_max": 12,
-    "clause_warn_min": 1,
-    "combo_chars_min": 75,
-    "combo_chars_max": 150,
-    "chars_per_second": 5.5,
-    "_note": "整条 75~150 字（约 15~25 秒，实测 5.5 字/秒含气口）",
-    "history_days": 7,
-    "name_not_before": 2,
-    "_name_note": "用户 11.04：产品名尽量不在前两段出现（前面先讲头发状态）；说到产品的那一句要说完整产品名，不能用「这瓶」「它」代替",
-    "_clause_note": "短句按显示宽度算（汉字 1、半角字母数字 0.5）：> 12 提醒（单屏一行，团队字幕规范是 12），> 20 报错",
-    "opening_similar_max": 0.5,
-    "_opening_note": "用户 11.05：照团队写法，卖点句、机制 + CTA 句本来就跨 brief 复用（团队 1029/1102 稿就是这样），只比开头两句：去掉产品名、卖点术语、机制后，和范本 / 近 7 天同产品 / 当天其它稿相似度超过 50% 报错；同一天第一句开头 4 个字一样报错"
-  },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}-{audience}-{direction}",
   "open_questions": [
     {
       "about": "selenium",
       "q": "能不能讲「二硫化硒PRO」「三重仿生氨基酸」「B5」（平台描述有，团队口播没用过）"
-    },
-    {
-      "about": "2x",
-      "q": "「双重酰胺修护组合」里的「修护」在卡审清单里：口播是否允许原名？默认写「双重酰胺组合」"
-    },
-    {
-      "about": "all",
-      "q": "三个产品都有被平台切片审核拒绝的风险素材，平台生成不会自动避开仍带标签的风险切片；需在平台删除或去标签，具体数量以当天 MCP list_product_segments 为准"
     }
   ],
   "review": {
@@ -136,38 +32,11 @@
     "_note": "排期「内容方向」括号里的说明是长期沿用的标签，不是要写进口播的素材。先看团队同方向已交付的脚本怎么写",
     "法国人头发发质蓬松溯源": "团队 0914~1009 的品牌背书 2X 脚本 14 条，只有 10.20 一条在钩子里提了一句法国，其余都不提。写法：清扬这个牌子都不陌生 / 清扬专研头皮护理多年 / 大品牌值得信赖 → 专属SCA控油蓬松技术 → 2倍立体蓬松高颅顶，发根支棱不塌陷。不要整条围绕法国"
   },
-  "_products_note": "每个产品一个文件：config/qingyang/<product_key>.json（2x 控油蓬松洗发水 / huxi 控油呼吸瓶 / selenium 二硫化硒蓝C瓶）。这里只放品牌共用的：资料来源、店铺映射、禁用词、文案长度、生成数量、待确认项",
-  "watermark": {
-    "add": true,
-    "position": "bottom_right",
-    "_note": "用户 11-06：清扬和力士的视频右下角都要加「AI生成」合规水印（平台生成参数 add_compliance_watermark / compliance_watermark_position）",
-    "mode": "global",
-    "_mode_note": "11-09 平台新增 compliance_watermark_mode，默认 segments＝只给 AI 生成的切片打水印，我们的素材不是 AI 生成的，所以 11.9 力士 100 条全没水印。必须传 global（整片铺满）",
-    "ai_only": true,
-    "_ai_only_note": "用户 11-19：KP 客户强调非 AI 素材不加「内容由AI生成」角标；只在 AI 镜头的时段显示，位置右下角"
-  },
+  "_products_note": "产品子目录保存定位、命名与历史事实；当前机制、标签、创作和审核口径取平台与飞书当期原文。",
   "delivery_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}",
   "brand_tag": "清扬",
   "_delivery_naming_note": "用户2026-12-03再次确认：成片严格按日期YYMMDD+TZ+产品机制+AIGC+内容方向+方向细分+关键词，以连字符分隔；保留此前确认的自然数尾号-1/-2/-3，不补零。内容方向/方向细分取用户分类表对应栏，写入brief.direction_core/direction_detail，不以剧情形式代替分类。关键词取实际文案辨识短语。套组产品机制用控油樱花1500g；本次青少年商品卡用青少年单瓶650g。任务机制不同时用brief.delivery_product_naming与delivery_grams，不改共享产品事实。分享标题不加单条尾号；不加价格、内部代号、智能生产、特赞或brief号。 用户2026-12-07明确：此标准同时适用于清扬caliber和core；内容方向严格取用户标准表C列，方向细分严格取D列原名，关键词取当前脚本文案的辨识短语。不得用自拟剧情形式、素材动作、生产组名或内部简写替代C/D列；原表中的“AI单人口播（测试）”“双人演绎（居家场景）”等完整分类保留，即使镜头演法变化也不擅改分类。文件夹和分享标题使用七段完整前缀；单条视频在同一前缀后保留已确认自然数尾号。",
   "delivery_group_naming": "TZ-{yymmdd}-清扬",
-  "banned_footage_words": [
-    "头皮屑",
-    "头屑",
-    "皮屑",
-    "白屑",
-    "秃",
-    "脱发",
-    "发际线后移",
-    "地中海",
-    "谢顶",
-    "明星",
-    "白大褂",
-    "医生",
-    "过敏",
-    "红疹",
-    "秃顶"
-  ],
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
   "direction_tags": {
     "_note": "按排期「内容方向」里的关键词匹配，从上往下第一个命中的算；都不命中用 default",
     "rules": [
@@ -244,70 +113,5 @@
       "content_type": "解决问题"
     }
   },
-  "banned_footage_files": {
-    "ab599676999b4efabcf6b51de3c6862e.mp4": "AI 双人演绎 real-05 小区邻居：发际线后移",
-    "fb6ce6d009294575a574cc868aebe154.mp4": "AI 双人演绎 real-03 茶水间：秃顶",
-    "f560a80934b74944887741f109ddfc59.mp4": "2X 瓶背成分表（用户 11-18：成分句只配实拍质地；11-20 AI 审核按成分表驳回）",
-    "5ad1351747134031859b39f315275511.mp4": "2X 瓶背成分表（用户 11-18：成分句只配实拍质地；11-20 AI 审核按成分表驳回）",
-    "fbe7423652c9478c98ed7dce35709d60.mp4": "2X 瓶背成分表（用户 11-18：成分句只配实拍质地；11-20 AI 审核按成分表驳回）",
-    "d3d465407a0f4a828279946030cace40.mp4": "用户2026-11-25明确排除：白衬衫侧脸蓬松男士素材出镜过高；当前及后续选池禁用，按规范化路径和派生来源排除，不删除共享源。"
-  },
-  "_banned_footage_note_1116": "QC 1116 Part1：画面上掉头皮屑的 AI 素材、明星脸、医生元素（白大褂等）、脸部有过敏症状都不要",
-  "aigc": {
-    "_look_note": "用户 11-18：清扬 AIGC 角色都要帅哥美女，但不要明显脸谱。生成 AIGC 前自查：提示词要写到 look_words 之一（说清好看），并且写到 natural_words 之一（说清自然真实）；出现 mask_words 提醒改写",
-    "look_words": [
-      "帅气",
-      "帅哥",
-      "好看",
-      "美女",
-      "清秀",
-      "英俊",
-      "漂亮"
-    ],
-    "natural_words": [
-      "自然",
-      "真实",
-      "生活感",
-      "普通人",
-      "素颜感",
-      "日常"
-    ],
-    "mask_words": [
-      "网红脸",
-      "整容脸",
-      "精致五官",
-      "完美五官",
-      "完美脸",
-      "锥子脸",
-      "尖下巴",
-      "大眼睛",
-      "瓷娃娃",
-      "磨皮",
-      "浓妆",
-      "偶像脸",
-      "明星脸",
-      "韩系爱豆",
-      "AI脸",
-      "标准美女"
-    ]
-  },
-  "bgm_categories": [
-    "电商促销-快节奏",
-    "节奏感",
-    "节奏感3.0",
-    "卡点",
-    "动感",
-    "Exciting",
-    "清扬专属bgm"
-  ],
-  "_bgm_note": "用户 11-19：清扬 BGM 要有节奏感、有激情。改草稿时从这些分类选 BGM，替换平台随机挑的（原来含治愈 / 清新 / 氛围感，偏柔）",
-  "bgm_volume": 0.25,
-  "_bgm_volume_note": "用户 11-19：清扬 BGM 0.08 听不到（比口播低约 14dB）。实测 0.25 时 BGM 约 -27dB、口播约 -23dB，节奏清楚不压口播",
-  "sfx_volume": 0.35,
-  "_sfx_volume_note": "用户 11-19 客户反馈：产品放礼花的特效声太大、突兀。平台音效默认 1.0，渲染前统一压到 0.35",
-  "no_confetti": true,
-  "_no_confetti_note": "用户 11-19：礼花（彩带炸开 + 礼炮音效）不要每条都加，太吵；渲染前去掉，只留最后一句的箭头",
-  "delivery_video_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}-{n}",
-  "max_videos_per_script": 20,
-  "_max_videos_per_script_note": "通用规则：脚本到成片的交付数量按产品排期和用户需求确定，一稿8条、10条、15条均可；1:10只是常见规划值，不是下限或固定倍率。单稿需求超过15条时先问用户是否增加脚本，已有明确选择不重复问。单稿交付绝不超过20条，超出必须拆稿。此上限按目标交付数计算，合格demo计入，不按返工生成次数计算。brief_size=10仅为排期默认拆稿大小，不是交付上限。"
+  "delivery_video_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}-{n}"
 }

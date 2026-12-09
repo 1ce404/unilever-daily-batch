@@ -1,16 +1,11 @@
 {
   "brand": "AHC",
   "brand_key": "ahc",
-  "_note": "2026-11-16 新接入（用户要做 AHC 超水光水乳）。依据：平台产品 6afaa2711e11d1a9bd53333d 的描述和四份提示词、脚本合集「AHC-千川」段（脚本撰写要求 + 0921~1010 交付稿）、QC 文档「定制化标准 · AHC」。每天条数、排期、命名还没定，见 open_questions",
   "sources": {
     "schedule": "https://tezign.feishu.cn/wiki/WCeBwNL5uiydLdk0dj1cDgsUn6g",
     "recent_scripts": "https://tezign.feishu.cn/wiki/D1EOw4Y1Hi3CNUkmf51c1Kh5nFe",
     "history_scripts": "https://tezign.feishu.cn/wiki/JC0cwK32kilC3bkBVKOcYz2unlx",
-    "qc": "https://tezign.feishu.cn/docx/HrWtd4mowoGeAUxtYeFc91KhnJb",
-    "recent_scripts_section": "AHC-千川",
-    "qc_custom_sections": [
-      "AHC"
-    ]
+    "recent_scripts_section": "AHC-千川"
   },
   "brief_prefix": "A",
   "brief_size": 15,
@@ -20,102 +15,15 @@
     "黄金绷带面膜": "bandage",
     "黄金绷带": "bandage"
   },
-  "banned_words": {
-    "error": [
-      "修护",
-      "修复",
-      "修回来",
-      "原价",
-      "拉满",
-      "性价比",
-      "首选",
-      "唯一",
-      "顶级",
-      "国家级",
-      "最高级",
-      "全网",
-      "领先",
-      "史上",
-      "最低价",
-      "历史最低",
-      "立即见效",
-      "立刻见效",
-      "一次解决",
-      "秒变",
-      "根治",
-      "治疗",
-      "国际",
-      "养生",
-      "头皮健康"
-    ],
-    "warn": [
-      "长效",
-      "持久",
-      "临床",
-      "专家",
-      "医生",
-      "伪体香"
-    ],
-    "regex_error": [
-      "最(?!近|后|初|终|早|晚)",
-      "第一(?!次|步|眼|天|口)",
-      "(?<![第\\d.])\\d+\\s*(小时|天|周)"
-    ],
-    "scene_warn": [],
-    "regex_warn": [
-      "(?<![第每])[一二三四五六七八九十两几]+\\s*(个)?(小时|天|周)(?!天|下来|到晚)"
-    ]
-  },
-  "copy_limits": {
-    "clause_hard_max": 20,
-    "clause_warn_max": 12,
-    "clause_warn_min": 1,
-    "combo_chars_min": 75,
-    "combo_chars_max": 150,
-    "chars_per_second": 5.5,
-    "_note": "整条 75~150 字（约 15~25 秒，实测 5.5 字/秒含气口）",
-    "history_days": 7,
-    "name_not_before": 2,
-    "_name_note": "用户 11.04：产品名尽量不在前两段出现（前面先讲头发状态）；说到产品的那一句要说完整产品名，不能用「这瓶」「它」代替",
-    "_clause_note": "短句按显示宽度算（汉字 1、半角字母数字 0.5）：> 12 提醒（单屏一行，团队字幕规范是 12），> 20 报错",
-    "opening_similar_max": 0.5,
-    "_opening_note": "用户 11.05：照团队写法，卖点句、机制 + CTA 句本来就跨 brief 复用（团队 1029/1102 稿就是这样），只比开头两句：去掉产品名、卖点术语、机制后，和范本 / 近 7 天同产品 / 当天其它稿相似度超过 50% 报错；同一天第一句开头 4 个字一样报错"
-  },
   "naming": "{date}-{brief_no}-V{n:02d}-{product}-{selling_point}",
   "delivery_naming": "TZ-{yy}-{date}-{brand_tag}-{product_short}-brief{n}",
   "brand_tag": "AHC",
   "_delivery_naming_note": "暂按力士的格式（TZ-26-1116-AHC-超水光-brief1），客户如有固定命名再改",
   "delivery_group_naming": "TZ-{yy}-{date}-{brand_tag}",
-  "watermark": {
-    "add": true,
-    "position": "bottom_right",
-    "_note": "用户 11-06：清扬和力士的视频右下角都要加「AI生成」合规水印（平台生成参数 add_compliance_watermark / compliance_watermark_position）",
-    "mode": "global",
-    "_mode_note": "11-09 平台新增 compliance_watermark_mode，默认 segments＝只给 AI 生成的切片打水印，我们的素材不是 AI 生成的，所以 11.9 力士 100 条全没水印。必须传 global（整片铺满）",
-    "ai_only": true,
-    "_ai_only_note": "用户 11-19：KP 客户强调非 AI 素材不加「内容由AI生成」角标；只在 AI 镜头的时段显示，位置右下角"
-  },
   "campaign": null,
-  "banned_footage_words": [
-    "秃顶",
-    "脱发",
-    "明星",
-    "头皮屑",
-    "头屑",
-    "皮屑",
-    "白大褂",
-    "医生",
-    "过敏",
-    "红疹",
-    "针头",
-    "医美"
-  ],
-  "_banned_footage_note": "素材描述里有这些词的，成片不交付（交付闸门拦，见 references/qc-rules.md）。规则来源和各品牌的 AIGC 要求见 references/aigc-standards.md",
   "open_questions": [
     "交付链接命名：先按 TZ-26-MMDD-AHC-超水光-brief1，客户有固定格式再改",
-    "字幕样式：QC 要「蓝底白字、白底黑字」，平台字幕样式里只有「白字_蓝底」，没有白底黑字（只有紫字_白底），平台提示词里还没写，要用户在平台改",
     "平台建脚本提示词写的贴图分类「彩带炸开」「戳直播间头像-箭头」，和清扬力士用的分类名不一样，用 MCP list_sticker_catalogs 核对是否存在",
-    "「修护」在品牌禁用词里（沿用力士的卡审词），但 AHC 产品描述和团队稿都写「修护」：要不要放开",
     "交付链接按 15 条一个，还是拆成 10 条一个（其他品牌都是 10 条）"
   ],
   "review": {
@@ -136,5 +44,6 @@
     "结构8": "场景（换季）+ 人群 + 痛点 + 卖点 + 机制",
     "结构9": "机制 + 产品介绍 + 功效成分 + 好肌肤素材 + 福利引导"
   },
-  "_structures_note": "排期表附件 AHC AI Video Production Brief Template.xlsx 的「结构（素材顺序）」列。结构4 原文写「好发质素材」是笔误，护肤品按好皮肤素材。通用要求：时长 ≤30s（结构1 除外）、9:16、1080P；必带产品名和主要成分功效；人声可用真人原声 / 爆款原声 / 电子音，BGM 不要太下沉；AI 产品外观大小不变形、瓶身文字不能错；花字字幕符合调性"
+  "_structures_note": "排期表附件 AHC AI Video Production Brief Template.xlsx 的「结构（素材顺序）」列。结构4 原文写「好发质素材」是笔误，护肤品按好皮肤素材。通用要求：时长 ≤30s（结构1 除外）、9:16、1080P；必带产品名和主要成分功效；人声可用真人原声 / 爆款原声 / 电子音，BGM 不要太下沉；AI 产品外观大小不变形、瓶身文字不能错；花字字幕符合调性",
+  "_products_note": "产品子目录保存定位、命名与历史事实；当前机制、标签、创作和审核口径取平台与飞书当期原文。"
 }

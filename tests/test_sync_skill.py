@@ -25,7 +25,7 @@ class SyncSkillTest(unittest.TestCase):
    root=Path(t);repo=root/'repo';repo.mkdir()
    run=lambda *args:subprocess.run(['git',*args],cwd=repo,check=True,capture_output=True)
    run('init','-b','main');run('config','user.name','Skill QA');run('config','user.email','qa@example.invalid')
-   (repo/'SKILL.md').write_text('latest');run('add','SKILL.md');run('commit','-m','fixture')
+   (repo/'SKILL.md').write_text('latest');(repo/'obsolete-policy.txt').write_text('old policy');run('add','.');run('commit','-m','fixture')
    target=root/'installed';target.mkdir();(target/'SKILL.md').write_text('old')
    identity=target.stat().st_ino
    sha=s.apply(target,str(repo),'main')
@@ -35,9 +35,12 @@ class SyncSkillTest(unittest.TestCase):
    self.assertEqual(manifest['commit'],s.git('rev-parse','HEAD',cwd=repo))
    self.assertEqual(manifest['files']['SKILL.md'],hashlib.sha256(b'latest').hexdigest())
    # ---------- 再次更新及无变化重跑仍只保留一个安装包 ----------
-   (repo/'SKILL.md').write_text('newest');run('commit','-am','second fixture')
+   (target/'personal-note.txt').write_text('keep local note')
+   (repo/'SKILL.md').write_text('newest');(repo/'obsolete-policy.txt').unlink();run('commit','-am','second fixture')
    newest=s.apply(target,str(repo),'main');self.assertNotEqual(newest,sha)
    self.assertEqual((target/'SKILL.md').read_text(),'newest')
+   self.assertFalse((target/'obsolete-policy.txt').exists())
+   self.assertEqual((target/'personal-note.txt').read_text(),'keep local note')
    self.assertEqual(s.apply(target,str(repo),'main'),newest)
    self.assertEqual(target.stat().st_ino,identity)
    self.assertEqual({p.name for p in root.iterdir()},{'repo','installed'})

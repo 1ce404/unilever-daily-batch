@@ -59,7 +59,7 @@
         "new_sounds": false,
         "stickers": true,
         "decorative_effects": false,
-        "bulk_requirement": "各段按已审语义开启AI改写，产品名/专业术语/机制事实保持；S3/S4/S6实拍按匹配语义与套组随机组合。当前AI数量与复用方式按references/aigc-standards.md最新素材池要求，不复制demo整份草稿。",
+        "bulk_requirement": "各段按已审语义开启AI改写，产品名/专业术语/机制事实保持；S3/S4/S6实拍按匹配语义与套组随机组合。当前素材选择、补量与交付流程按references/mcp-flow.md，不复制demo整份草稿。",
         "cta_arrow": {
           "category": "戳直播间头像-箭头",
           "sticker_id": "6b080104c86bb476fa00701c",

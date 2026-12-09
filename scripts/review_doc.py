@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-# [INPUT]: 依赖 common 的文案指纹、人审与 AIGC 素材校验；依赖 lint_copy 的文案门禁；lark-cli 读飞书文档。
-# [OUTPUT]: 提供 render / sync / approve / approve-aigc / approve-demo / gate 命令；gate 是 MCP 提交生成前的人审闸门。
-# [POS]: scripts 的人审记录唯一入口。三道人审按顺序：脚本 → AIGC 素材（要用时）→ demo；前一道没过不记后一道。
-#        委托检查（--delegated）单独记原话与证据，不冒充客户看过。
-# [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+# [INPUT]: brief、脚本内容、本次新增素材与用户原话；飞书评审原文按需读取。
+# [OUTPUT]: 简明 brief／脚本待审文档及分阶段人审记录，不做内容 QC。
+# [POS]: 本地确认辅助，平台操作只走 MCP；无终端时可在对话记录同样信息。
 """Render the day's briefs for human review, and read reviewer edits back.
 
     # 1) build the review doc body (Lark XML) + a local markdown copy
@@ -30,13 +28,16 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import seg_alts, SKILL_DIR, copy_hash, day_briefs, lark_fetch, load_config, out_name, parse_table
-from lint_copy import lint_brief, lint_day, lint_variety, seg_text
+from common import seg_alts, brief_hash, copy_hash, day_briefs, lark_fetch, load_config, out_name, parse_table
 from common import voiced, approval_problem, aigc_problem, aigc_tags, demo_first, demo_problem, permits_preview
 from common import delivery_name, group_name, video_title
 
 ROLE_CN = {"hook": "钩子", "pain": "痛点", "product": "产品", "selling": "卖点", "effect": "体感", "cta": "CTA"}
-HEAD = ["结构", "店铺 / 产品", "内容方向", "测试卖点", "测试人群", "文案", "和旧稿比", "QC 提醒", "审核"]
+HEAD = ["编号", "产品", "内容方向", "文案", "审核"]
+
+
+def seg_text(segment):
+    return segment.get("text") or ""
 
 
 def esc(s):
@@ -57,66 +58,56 @@ def copy_cell(b):
     return lines
 
 
-def open_questions(cfg, used):
-    """Only the open questions about products in today's briefs (or about the whole brand)."""
+def render_brief(cfg, run):
+    """The confirmation table contains arrangements only, even if scripts already exist."""
+    groups = {}
+    for b in day_briefs(run, cfg):
+        prod = cfg["products"].get(b.get("product_key"), {})
+        key = (prod.get("full_name") or b.get("product_key") or "待确认产品", b.get("channel") or b.get("store") or "待确认渠道")
+        groups.setdefault(key, []).append(b)
     out = []
-    for q in cfg.get("open_questions", []):
-        about, text = (q.get("about", "all"), q["q"]) if isinstance(q, dict) else ("all", q)
-        if about == "all" or about in used:
-            out.append(text)
-    return out
+    for (product, channel), briefs in groups.items():
+        out += [f"产品：{product}；渠道：{channel}；总条数：{sum(b['quantity'] for b in briefs)}；brief 数：{len(briefs)}", "",
+                "| 编号 | 生产条数 | 交付日期 | 一句话脚本方向 |", "|---|---:|---|---|"]
+        for b in briefs:
+            clean = lambda value: str(value).replace("|", "／").replace("\n", " ")
+            out.append(f"| {clean(b['brief_id'])} | {b['quantity']} | {clean(b.get('delivery_date') or '待确认')} | {clean(b['direction'])} |")
+        out.append("")
+    text = "\n".join(out)
+    (run / out_name(cfg, "brief.md")).write_text(text)
+    print(text)
 
 
-def closest_cell(b):
-    """The earlier script (gold or recent day) this one is most like, so the reviewer can tell
-    a fresh script from the same one with a few words swapped. Filled in by lint_variety."""
-    c = b.get("_closest")
-    if not c:
-        return ["（没有可比的旧稿）"]
-    return [f"最像 {c[1]}，相似度 {c[0]:.0%}" + ("（偏高）" if c[0] > 0.3 else "")]
+def approve_brief(cfg, run, ids, by, note):
+    for bid in ids:
+        p = run / "briefs" / f"{bid}.json"
+        b = json.loads(p.read_text())
+        b["brief_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "brief_hash": brief_hash(b)}
+        p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
+        print(f"{bid} brief 已确认，直接创建对应脚本；尚未确认脚本或 demo")
 
 
 def render(cfg, run):
     briefs = day_briefs(run, cfg)
     day = briefs[0]["date"] if briefs else ""
-    rows_xml, md = [], [f"# {cfg['brand']} {day} 脚本待审", ""]
-    cross = lint_day(briefs, cfg)
-    for k, v in lint_variety(briefs, cfg, run).items():
-        cross.setdefault(k, []).extend(v)
+    rows, md = [], [f"# {cfg['brand']} {day} 脚本待审", ""]
     for b in briefs:
         prod = cfg["products"].get(b.get("product_key"), {})
-        issues = lint_brief(b, cfg) + cross.get(b["brief_id"], [])
-        qc = [("✗ " if l == "error" else "! ") + m for l, m in issues] or ["机器检查通过"]
-        cells = [b["brief_id"], f"{b['store']}<br/>{prod.get('full_name', '')}", b["direction"],
-                 b.get("selling_point", ""), b.get("audience", ""),
-                 "<br/>".join(esc(x) for x in copy_cell(b)) or "（未写）",
-                 "<br/>".join(esc(x) for x in closest_cell(b)),
-                 "<br/>".join(esc(x) for x in qc),
-                 esc(b.get("review_notes") or "")]
-        cells[1:5] = [esc(c).replace("&lt;br/&gt;", "<br/>") for c in cells[1:5]]
-        rows_xml.append("<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
-        md += [f"## {b['brief_id']} · {b['store']} · {b['direction']} · {b.get('selling_point','')} · {b.get('audience','')}",
-               f"数量：{b['quantity']}", ""]
-        md += ["完整口播：", "".join(seg_text(s) for s in voiced(b['segments'])), "", "分段（修改这里，「/」后面是同一句的其它说法）："]
-        md += copy_cell(b)
-        md += ["", "和旧稿比：" + "；".join(closest_cell(b))]
-        md += ["", "QC：" + "；".join(qc), ""]
-    notes = sorted({b.get("schedule_notes") for b in briefs if b.get("schedule_notes")})
-    used = sorted({b["product_key"] for b in briefs if b.get("product_key") in cfg["products"]})
+        cells = [esc(b["brief_id"]), esc(prod.get("full_name", "")), esc(b["direction"]),
+                 "<br/>".join(esc(line) for line in copy_cell(b)) or "（未写）", esc(b.get("review_notes") or "")]
+        rows.append("<tr>" + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>")
+        md += [f"## {b['brief_id']} · {prod.get('full_name', '')}", f"数量：{b['quantity']}；方向：{b['direction']}", ""]
+        if b.get("script_url"):
+            md += [f"脚本页：{b['script_url']}", ""]
+        md += ["完整口播：", "".join(seg_text(seg) for seg in voiced(b.get("segments"))), "", "分段："]
+        md += copy_cell(b) + [""]
     xml = (f"<title>{esc(cfg['brand'])} {day} 脚本待审</title>"
-           f"<callout emoji=\"📝\"><p>每个 brief 一行，对应 {cfg['brief_size']} 条视频。直接在「文案」里改句子"
-           "（保留【S1 …】分段标记；一句的几个说法用「 / 」隔开，第一个是主版）。「和旧稿比」写出这条的开头最像哪条旧稿和相似度（卖点句、机制句本来就复用，不算）。Clipo 按这一版为 10 条视频逐段改写，CTA 也改写；在「审核」填 通过 / 驳回 / 修改意见。审核完回复 Agent「审完了」。</p>"
-           + "".join(f"<p>排期备注：{esc(n)}</p>" for n in notes)
-           + "".join(f"<p>今天的机制（{esc(cfg['products'][k]['full_name'])}）：{esc(' / '.join(cfg['products'][k]['mechanism']['spoken']))}"
-                     f"，{esc(cfg['products'][k]['mechanism'].get('verified_on', '未核对'))} 核对</p>" for k in used)
-           + "".join(f"<p>待确认：{esc(q)}</p>" for q in open_questions(cfg, used)) + "</callout>"
-           "<table><colgroup><col width=\"90\"/><col width=\"120\"/><col width=\"140\"/><col width=\"110\"/>"
-           "<col width=\"80\"/><col width=\"480\"/><col width=\"180\"/><col width=\"180\"/><col width=\"120\"/></colgroup>"
-           "<thead><tr>" + "".join(f"<th>{h}</th>" for h in HEAD) + "</tr></thead><tbody>"
-           + "".join(rows_xml) + "</tbody></table>")
+           "<p>在文案中修改或在审核栏写通过／修改意见；确认只针对对应脚本，不代表 demo 已通过。</p>"
+           "<table><thead><tr>" + "".join(f"<th>{h}</th>" for h in HEAD) + "</tr></thead><tbody>"
+           + "".join(rows) + "</tbody></table>")
     (run / out_name(cfg, "review.xml")).write_text(xml)
     (run / out_name(cfg, "review.md")).write_text("\n".join(md))
-    print(f"{len(briefs)} 个 brief → {run / out_name(cfg, 'review.xml')} / {run / out_name(cfg, 'review.md')}")
+    print(f"{len(briefs)} 个脚本 → {run / out_name(cfg, 'review.md')}")
 
 
 def parse_copy(text):
@@ -146,7 +137,7 @@ def sync(cfg, run, doc):
     changed, edits = 0, []
     for r in grid[1:]:
         row = dict(zip(head, r))
-        bid = row.get("结构", "").strip()
+        bid = (row.get("编号") or row.get("结构") or "").strip()
         p = run / "briefs" / f"{bid}.json"
         if not p.exists():
             print(f"⚠️ 评审表里有未知 brief {bid!r}，忽略")
@@ -198,10 +189,8 @@ def approve(cfg, run, ids, by, note):
     for bid in ids:
         p = run / "briefs" / f"{bid}.json"
         b = json.loads(p.read_text())
-        errs = [m for l, m in lint_brief(b, cfg) if l == "error"]
-        if errs:
-            print(f"❌ {bid} 有 lint 错误，不能标通过：{errs[:2]}")
-            continue
+        if not b.get("segments"):
+            raise ValueError(f"{bid} 没有脚本正文，不能记录脚本确认")
         b["status"] = "approved"
         b["approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "copy_hash": copy_hash(b)}
         p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
@@ -242,7 +231,7 @@ def approve_demo(cfg, run, ids, by, note, delegated=None):
 
 
 def approve_aigc(cfg, run, ids, by, note):
-    """用户 11-22：AIGC 素材生成后先给人审，通过了才出 demo。记录审核人原话与当时画面计划里的 AI 标签。"""
+    """记录本次新增素材的人审原话、标签与真实切片 id；已有素材不重复加人审。"""
     for bid in ids:
         p = run / "briefs" / f"{bid}.json"
         b = json.loads(p.read_text())
@@ -250,17 +239,17 @@ def approve_aigc(cfg, run, ids, by, note):
             print(f"❌ {bid} 脚本本身还没审过（{approval_problem(b)}），不能记素材通过")
             continue
         tags = aigc_tags(b)
-        if not tags:
-            print(f"⏭  {bid} 画面计划没有 AI 素材标签，不需要素材人审")
+        if not tags and not b.get("new_aigc_segment_ids"):
+            print(f"⏭  {bid} 本次没有新生成 AIGC 素材，不需要新素材人审")
             continue
-        b["aigc_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "tags": tags}
+        b["aigc_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "tags": tags, "segment_ids": sorted(set(b.get("new_aigc_segment_ids") or []))}
         p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
         print(f"✅ {bid} AIGC 素材 {tags} 已记为 {by} 审核通过，下一步按 SKILL ⑤ 用 MCP 出 demo")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["render", "sync", "approve", "approve-aigc", "approve-demo", "gate"])
+    ap.add_argument("cmd", choices=["brief", "approve-brief", "render", "sync", "approve", "approve-aigc", "approve-demo", "gate"])
     ap.add_argument("--stage", choices=["demo", "bulk"], help="gate: 出 demo 还是量产")
     ap.add_argument("--delegated", help="approve-demo: 用户委托 Agent 检查后量产的原话；--note 写检查证据")
     ap.add_argument("--config", required=True)
@@ -271,7 +260,9 @@ def main():
     ap.add_argument("--note", help="approve: 审核人原话")
     args = ap.parse_args()
     cfg, run = load_config(args.config), Path(args.run)
-    if args.cmd == "render":
+    if args.cmd == "brief":
+        render_brief(cfg, run)
+    elif args.cmd == "render":
         render(cfg, run)
     elif args.cmd == "sync":
         sync(cfg, run, args.doc)
@@ -284,7 +275,7 @@ def main():
     else:
         if not (args.brief and args.by and args.note):
             raise SystemExit(f"{args.cmd} 要写 --brief、--by（审核人）和 --note（审核人原话）")
-        {"approve": approve, "approve-aigc": approve_aigc, "approve-demo": approve_demo}[args.cmd](
+        {"approve-brief": approve_brief, "approve": approve, "approve-aigc": approve_aigc, "approve-demo": approve_demo}[args.cmd](
             cfg, run, args.brief, args.by, args.note)
 
 
