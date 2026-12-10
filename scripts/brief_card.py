@@ -48,7 +48,7 @@ def main():
     platform_rules(cfg, args.run, sorted({b["product_key"] for b in todo}))
     for b in todo:
         print(card(cfg, args.run, b, today) + "\n")
-    print("按当前口径直接创建对应平台脚本，回读后交正文与脚本页，等待用户对话调整／确认。")
+    print("先直接创建文案与画面条件，回读后交脚本页及四列脚本表；文案确认后再配规格与资源并交配置确认。")
 
 
 if __name__ == "__main__":

@@ -2,20 +2,32 @@
 
 阶段、停点与授权按 [技能入口](../SKILL.md)，参数摘要见 [platform.md](platform.md)。下文工具名不含环境前缀，以本轮实际工具定义为准。平台操作只用 MCP。
 
-## 脚本：brief 确认后直接建稿
+## 脚本文案：brief 确认后直接建稿 ⏸
 
-1. 按当前产品读取 `get_product` 与 `get_product_prompts(product_id, prompt_type="video_script_create")` 全文；只在写稿时按需读团队脚本。空 `prompt` 表示未配口径，按工具缺省并说明；读取失败报告阻塞。
-2. 按 [writing.md](writing.md) 写正文、分段和脚本级 `vo_rewrite_prompt`。用 `get_product().segment_tags` 及资源工具的真实返回填写画面、音色、字幕、BGM。建稿不先盘库存，也不把缺料当作不能写脚本的原因。
-3. `create_video_script(product_id,title,video,config,vo_rewrite_prompt,segments)` **顶层一次交齐六个字段** → `get_video_script(script_id)` 回读保存结果，记录 brief → `script_id`。不强制先建空稿再更新。
-4. 给完整脚本页链接与正文（简明分段或「段号／文案」表），等待对应脚本确认。技术参数留在平台脚本，用户要求时再展开。
+一个 brief 一份脚本，脚本数不按视频出片条数增加。GEA 先按 [工具加载](platform.md#工具加载) 载入本阶段用的操作，下一步再调用；建文案时不加载音色／BGM 等资源工具。
 
-对话改稿：`get_video_script` 读全量 → 只改指定内容及确受影响配置 → `update_video_script(script_id, title, product_id, video, config, vo_rewrite_prompt, segments)` 整份回写 → 回读。省略字段会恢复默认；沿用原 `script_id`。改完交该份最新版正文，其他脚本不重置。不新增本地 QC 表、固定阈值检查或循环自检关卡。
+1. 读取 `get_product` 和本轮 `get_product_prompts(product_id,prompt_type="video_script_create")` 全文，只在写稿时按需读团队参考。空 prompt 与读取失败分开处理。产品 `segment_tags` 中已登记且 count 为 0 的标签也可用于脚本，不因当前缺料改方向。
+2. 按 [writing.md](writing.md) 写标题、语言、各段纯文案与画面条件：`id / type / content / ai_rewrite / visual`。`visual` 用当前产品真实标签，一段一个。此时不查音色、BGM、字体等资源，不提前配成片规格；`vo_rewrite_prompt` 默认不填。
+3. `create_video_script(product_id,title,config={language},segments)` 直接建有正文的初稿，`video` 和其他 config 走工具缺省；不是先建空壳。`product_id` 为必填真实产品 id。`get_video_script` 回读一次，记录 brief → `script_id`，再 `get_video_script_visual_counts` 读各段画面数量，只报数，缺料不挡脚本。
+4. 给每份脚本页链接和四列表 **段／文案／画面／画面数量**；时长依据用一行说明，秒数、字数不加进表头。偏差／疑问简短说明，不加 QC 对照表或循环自检关卡，停下等对应脚本人审。
 
-脚本配完用 `get_video_script_visual_counts(script_id)` 一次读取各段供给，缺料只列受影响段、标签和用途。用户要看具体画面或明确要求查库时再 `search_video_segments`。不自动降低条件、跨产品选片或补料。新 AIGC 见 [aigc-production.md](aigc-production.md)。
+用户明确点名改稿即授权修改：`get_video_script` 读全量 → 只改指定内容 → `update_video_script` 整份回写 → 回读一次 → 交该份最新版。沿用原 id，用户要改多少轮都可以，不宣称有编辑次数／版本额度。其他已确认脚本保留。
+
+## 配置规格与资源：文案确认后再做 ⏸
+
+1. 文案与画面条件获用户放行后，重读当前脚本及本轮 `video_script_create`；本地可用 `review_doc.py gate --stage config --brief <id>` 核记录。
+2. 按当前口径与明确要求配 `video`、封面、字幕开关／样式、BGM、TTS、贴图、水印、发布文案，以及分段 `sticker / sound_effects / remotion_effects / tts / split_screen / show_subtitle`。资源全部取真实返回；分类／文件夹随机只读 catalogs／folders，到此即停，只有点名 id 或需要模板规格才翻条目。音色只用 `search_tts_voices`，详见 [platform.md](platform.md#资源与试听)。
+3. `update_video_script(script_id,title,product_id,video,config,segments,vo_rewrite_prompt)` 是整份替换：六字段中原有值带全，未填写的 `vo_rewrite_prompt` 不自行编写。每段 `visual` 的 `mode / props / arrangement_mode` 与既有分段设置原样保留，只改本次要求的字段；旧 `effect` 也不能因整体回写被意外清掉。遗漏产品 id 报 422，遗漏其他配置可能恢复缺省。
+4. 回读确认本次字段真实保存、既有字段没被写丢；配置发现文案也需修改则先交该脚本文案确认。`get_video_script_visual_counts` 重读后只列真实缺料，不自动补料或降条件。写入丢键应修正，不能把写入失败称为已配置。
+5. 给脚本页与简明配置摘要，点明分段音效／贴图／花字／分屏等落在哪些段；水印、音色或资源缺口等待定项一并交回，**停下等配置放行**。不以“已经核过”代替用户确认，也不增加本地 QC 标准或机器通过结论。
+
+配置确认是在脚本人审后，不能后移到 demo，也不扩展 brief。纯配置改动只重交配置；文案与画面条件改动重交该份脚本，再核相关配置。已有明确覆盖当前对象与版本的授权不重复询问。
+
+本地将回读的 `title / product_id / script_id / video / config / vo_rewrite_prompt` 和分段同步到 brief，正文存 `segments[].text`（或原始 `content`），`visual` 与分段设置也保留；`visual_count` 为读到的数量，null 表示数不出而非 0。`approve` 记录文案确认，`approve-config` 记录配置确认，均保留用户原话；两个凭据独立，配置改动不使已确认文案自动失效。旧版本的合并确认不自动伪造成两次确认，续做先核原话是否已覆盖当前配置，已覆盖时沿用同一授权记录。
 
 ## demo：只交本次混剪列表 ⏸
 
-前置是对应脚本已确认、需要的新素材已获人审，并获准做 demo。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
+前置是对应脚本文案与配置分别已获放行、需要的新素材已获人审，并获准做 demo。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
 
 1. `generate_video_cuts(script_id, quantity=1)`，配置含水印均取脚本自身 `config`，保存 `job_id`。
 2. 用 `get_video_cut_generation(job_id)` 查询到终态；分页 `list_video_cut_generation_cuts(job_id,skip,limit)` 回查实际落库 `cut_id`。需要正文用 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴才加 `with_draft=true`。
@@ -25,14 +37,14 @@
 
 用户明确点名要 demo 成片文件时，只按授权导出该条；未要求分享就不建分享，且不因此跳过 demo 人审或触发量产。明确不用 demo／共用代表样按原话保留适用范围；本地跳过 demo 须同时写 `demo_first=false` 与 `demo_skip_instruction` 原话，不能只改布尔值。
 
-本地在交脚本人审前将回读的 `product_id / script_id / video / config / vo_rewrite_prompt` 和分段正文同步到该 brief（正文用 `segments[].text`，画面配置也保留）；完整原文可另存 `platform_script`。生成任务与 demo cut id 记为 `job_id / demo_cut_ids`。继续生产前核平台版本与已确认内容一致，外部改动交回对应脚本，不混用旧确认。用户确认后可用 `review_doc.py approve-demo --brief <id> --by 用户 --note "<原话>"` 记录；修改只重做受影响 demo，被排除的旧 demo 不计目标。
+生成任务与 demo cut id 记为 `job_id / demo_cut_ids`，demo 确认绑定这些实际对象；同脚本同配置重出后也须确认新的 demo。继续生产前核当前脚本版本与已确认内容／配置一致。用户确认后可用 `review_doc.py approve-demo --brief <id> --by 用户 --note "<原话>"` 记录。demo 不满意时按 [返工流程](rework.md#demo-不满意重做) 先记录问题、核删除范围及授权，再处理旧批次、改原脚本重出；不把旧版或被排除的 demo 计入目标。
 
 ## 补齐本批混剪
 
 用户通过 demo 并授权继续本批后：
 
 - 缺口 = 各 brief 目标 − **当前脚本版本、本批有效落库且去重的 `cut_id` 数**，包括保留的 demo。不要按审核通过数计算混剪缺口；不要累计旧批次、已删除、排除或旧版结果。
-- 复用对应且已落定的任务：`continue_video_cut_generation(job_id,quantity=本轮追加数)`；参数是追加条数，不是目标总数。先核脚本版本，改稿后的旧 cut 不混入新版目标。
+- 复用对应且已落定的任务：`continue_video_cut_generation(job_id,quantity=本轮追加数)`；参数是追加条数，不是目标总数。已删除的任务不能续产，须用 `generate_video_cuts` 新建。先核脚本版本，改稿后的旧 cut 不混入新版目标。
 - 生成一轮全有全无、共享 600 秒预算；**每轮最多 10 条**，任务轮次与默认 10／AHC 15 条 brief 拆分无关。AHC 15 条保留 1 条 demo，先补 10 再补 4。
 - 每轮用生成状态和任务混剪列表回读实际结果，轮次落定才补下一轮。在途不重提，缺几条补几条。
 

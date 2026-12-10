@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # [INPUT]: brief、脚本内容、本次新增素材与用户原话；飞书评审原文按需读取。
-# [OUTPUT]: 简明 brief／脚本待审文档及分阶段人审记录，不做内容 QC。
+# [OUTPUT]: brief／脚本待审文档，文案、配置、素材与 demo 分阶段确认记录，不做内容 QC。
 # [POS]: 本地确认辅助，平台操作只走 MCP；无终端时可在对话记录同样信息。
 """Render the day's briefs for human review, and read reviewer edits back.
 
@@ -31,13 +31,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import seg_alts, brief_hash, copy_hash, day_briefs, lark_fetch, load_config, out_name, parse_table
 from common import voiced, approval_problem, aigc_problem, aigc_tags, demo_first, demo_problem, permits_preview
 from common import delivery_name, group_name, video_title
+from common import configuration_hash, configuration_problem, demo_hash
 
 ROLE_CN = {"hook": "钩子", "pain": "痛点", "product": "产品", "selling": "卖点", "effect": "体感", "cta": "CTA"}
 HEAD = ["编号", "产品", "内容方向", "文案", "审核"]
 
 
 def seg_text(segment):
-    return segment.get("text") or ""
+    return segment.get("text", segment.get("content")) or ""
 
 
 def esc(s):
@@ -99,8 +100,18 @@ def render(cfg, run):
         md += [f"## {b['brief_id']} · {prod.get('full_name', '')}", f"数量：{b['quantity']}；方向：{b['direction']}", ""]
         if b.get("script_url"):
             md += [f"脚本页：{b['script_url']}", ""]
-        md += ["完整口播：", "".join(seg_text(seg) for seg in voiced(b.get("segments"))), "", "分段："]
-        md += copy_cell(b) + [""]
+        md += ["| 段 | 文案 | 画面 | 画面数量 |", "|---|---|---|---|"]
+        for segment in b.get("segments") or []:
+            visual = segment.get("visual") or {}
+            tags = (visual.get("props") or {}).get("tags") or segment.get("visual_tags") or []
+            picture = "、".join(tags) or visual.get("mode") or "待指定"
+            if visual.get("arrangement_mode") == "full_sequence":
+                picture += "（素材整段顺播）"
+            count = segment.get("visual_count", "未查询")
+            count = "数不出" if count is None else str(count)
+            clean = lambda value: str(value).replace("|", "／").replace("\n", " ")
+            md.append("| " + " | ".join(clean(x) for x in (segment.get("id"), seg_text(segment) or "（无口播）", picture, count)) + " |")
+        md.append("")
     xml = (f"<title>{esc(cfg['brand'])} {day} 脚本待审</title>"
            "<p>在文案中修改或在审核栏写通过／修改意见；确认只针对对应脚本，不代表 demo 已通过。</p>"
            "<table><thead><tr>" + "".join(f"<th>{h}</th>" for h in HEAD) + "</tr></thead><tbody>"
@@ -198,20 +209,38 @@ def approve(cfg, run, ids, by, note):
 
 
 def gate(cfg, run, ids, stage):
-    """MCP 提交生成前的人审闸门：demo 要脚本（和 AIGC 素材）人审，量产还要 demo 人审。任一不过 exit 1。
+    """配置前要 G1，demo 前要 G1/G2/新素材确认，量产另要 demo 确认。任一不过 exit 1。
     通过的同时打印平台要照抄的名字：脚本标题、分享名、当天分组名。"""
     blocked, everyone = 0, (day_briefs(run, cfg) if cfg.get("naming") else [])
     for bid in ids:
         b = json.loads((run / "briefs" / f"{bid}.json").read_text())
-        why = approval_problem(b) or aigc_problem(b) or (stage == "bulk" and demo_first(cfg, b) and demo_problem(b))
+        why = approval_problem(b)
+        if not why and stage != "config":
+            why = configuration_problem(b) or aigc_problem(b) or (stage == "bulk" and demo_first(cfg, b) and demo_problem(b))
         if not why and stage == "bulk" and permits_preview(b):
             why = "只有单条 demo 委托，客户还没审"
         blocked += bool(why)
-        print(f"⛔ {bid} 不能{'量产' if stage == 'bulk' else '出 demo'}：{why}" if why else f"✅ {bid} 可以{'量产' if stage == 'bulk' else '出 demo'}")
+        action = {"config": "配置脚本", "demo": "出 demo", "bulk": "量产"}[stage]
+        print(f"⛔ {bid} 不能{action}：{why}" if why else f"✅ {bid} 可以{action}")
         if not why and cfg.get("naming"):
             print(f"   脚本标题：{video_title(cfg, b)}\n   分享名：{delivery_name(cfg, b, everyone)}"
                   f"\n   分组名：{group_name(cfg, b['date'].replace('-', ''))}")
     sys.exit(1 if blocked else 0)
+
+
+def approve_config(cfg, run, ids, by, note):
+    """Record actual user release of the current configuration, without changing G1 or demo state."""
+    for bid in ids:
+        path = run / "briefs" / f"{bid}.json"
+        brief = json.loads(path.read_text())
+        why = approval_problem(brief)
+        if why:
+            print(f"❌ {bid} 文案还没确认（{why}），不能记配置放行")
+            continue
+        brief["configuration_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"),
+                                             "configuration_hash": configuration_hash(brief)}
+        path.write_text(json.dumps(brief, ensure_ascii=False, indent=2))
+        print(f"✅ {bid} 配置已记为 {by} 放行；demo 尚待确认")
 
 
 def approve_demo(cfg, run, ids, by, note, delegated=None):
@@ -220,10 +249,12 @@ def approve_demo(cfg, run, ids, by, note, delegated=None):
     for bid in ids:
         p = run / "briefs" / f"{bid}.json"
         b = json.loads(p.read_text())
-        if approval_problem(b) or aigc_problem(b):
-            print(f"❌ {bid} 前一步还没审过（{approval_problem(b) or aigc_problem(b)}），不能记 demo 通过")
+        why = approval_problem(b) or configuration_problem(b) or aigc_problem(b)
+        if why:
+            print(f"❌ {bid} 前一步还没确认（{why}），不能记 demo 通过")
             continue
-        b["demo_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"), "copy_hash": copy_hash(b)}
+        b["demo_approval"] = {"by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M"),
+                              "copy_hash": copy_hash(b), "configuration_hash": configuration_hash(b), "demo_hash": demo_hash(b)}
         if delegated:  # 用户原话委托 Agent 检查后量产：单独记委托，不冒充客户看过
             b["demo_approval"].update(by="Agent（用户委托）", mode="delegated_check", instruction=delegated, evidence=note)
         p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
@@ -235,8 +266,9 @@ def approve_aigc(cfg, run, ids, by, note):
     for bid in ids:
         p = run / "briefs" / f"{bid}.json"
         b = json.loads(p.read_text())
-        if approval_problem(b):
-            print(f"❌ {bid} 脚本本身还没审过（{approval_problem(b)}），不能记素材通过")
+        why = approval_problem(b) or configuration_problem(b)
+        if why:
+            print(f"❌ {bid} 文案／配置还没确认（{why}），不能记素材通过")
             continue
         tags = aigc_tags(b)
         if not tags and not b.get("new_aigc_segment_ids"):
@@ -249,8 +281,8 @@ def approve_aigc(cfg, run, ids, by, note):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["brief", "approve-brief", "render", "sync", "approve", "approve-aigc", "approve-demo", "gate"])
-    ap.add_argument("--stage", choices=["demo", "bulk"], help="gate: 出 demo 还是量产")
+    ap.add_argument("cmd", choices=["brief", "approve-brief", "render", "sync", "approve", "approve-config", "approve-aigc", "approve-demo", "gate"])
+    ap.add_argument("--stage", choices=["config", "demo", "bulk"], help="gate: 配置、出 demo 还是量产")
     ap.add_argument("--delegated", help="approve-demo: 用户委托 Agent 检查后量产的原话；--note 写检查证据")
     ap.add_argument("--config", required=True)
     ap.add_argument("--run", required=True)
@@ -268,14 +300,14 @@ def main():
         sync(cfg, run, args.doc)
     elif args.cmd == "gate":
         if not (args.brief and args.stage):
-            raise SystemExit("gate 要写 --brief 和 --stage demo|bulk")
+            raise SystemExit("gate 要写 --brief 和 --stage config|demo|bulk")
         gate(cfg, run, args.brief, args.stage)
     elif args.cmd == "approve-demo" and args.brief and args.note and args.delegated:
         approve_demo(cfg, run, args.brief, "Agent", args.note, args.delegated)
     else:
         if not (args.brief and args.by and args.note):
             raise SystemExit(f"{args.cmd} 要写 --brief、--by（审核人）和 --note（审核人原话）")
-        {"approve-brief": approve_brief, "approve": approve, "approve-aigc": approve_aigc, "approve-demo": approve_demo}[args.cmd](
+        {"approve-brief": approve_brief, "approve": approve, "approve-config": approve_config, "approve-aigc": approve_aigc, "approve-demo": approve_demo}[args.cmd](
             cfg, run, args.brief, args.by, args.note)
 
 

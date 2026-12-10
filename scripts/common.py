@@ -1,5 +1,5 @@
 # [INPUT]: 品牌／产品定位、飞书原文、人审原话与当前任务内容。
-# [OUTPUT]: 配置与表格读取、版本指纹、人审记录有效性和交付命名；不做内容 QC。
+# [OUTPUT]: 配置与表格读取、文案／配置／demo 分域指纹、人审有效性和交付命名；不做内容 QC。
 # [POS]: 本地辅助共享模块，平台操作只用 MCP。
 """Shared helpers: config loading, Feishu fetch via lark-cli, HTML-ish table parsing, clause splitting."""
 import html
@@ -90,12 +90,45 @@ def voiced(segs):
     return [s for s in segs or [] if not s.get("silent")]
 
 
-def copy_hash(brief):
-    """Bind human approval to the actual script content and configuration, not scheduling metadata."""
+def _fingerprint(body):
     import hashlib
-    fields = ("product_key", "product_id", "script_id", "segments", "video", "config", "vo_rewrite_prompt")
-    body = {key: brief[key] for key in fields if key in brief}
     return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+
+
+def copy_hash(brief):
+    """G1 covers the wording and visual conditions, independently of later resource settings."""
+    body = {key: brief[key] for key in ("product_key", "product_id", "script_id", "title") if key in brief}
+    body["language"] = (brief.get("config") or {}).get("language", "中文")
+    fields = ("id", "alt", "visual", "visual_tags", "visual_query", "footage", "footage_pool")
+    body["segments"] = []
+    for segment in brief.get("segments") or []:
+        item = {key: segment[key] for key in fields if key in segment}
+        item["content"] = segment.get("text", segment.get("content")) or ""
+        item["type"] = segment.get("type") or ("original" if segment.get("silent") else "dubbing")
+        item["ai_rewrite"] = segment.get("ai_rewrite", True)
+        if isinstance(item.get("visual"), dict):
+            item["visual"] = {**item["visual"], "arrangement_mode": item["visual"].get("arrangement_mode", "random_interval")}
+        body["segments"].append(item)
+    return _fingerprint(body)
+
+
+def configuration_hash(brief):
+    """G2 and demo approval cover both the accepted script and every resource/segment setting."""
+    fields = ("sticker", "sound_effects", "remotion_effects", "tts", "split_screen", "effect", "transition")
+    settings = []
+    for segment in brief.get("segments") or []:
+        item = {key: segment.get(key) for key in fields}
+        item.update(id=segment.get("id"), show_subtitle=segment.get("show_subtitle", True))
+        settings.append(item)
+    return _fingerprint({"copy_hash": copy_hash(brief), "video": brief.get("video"),
+                         "config": brief.get("config"), "vo_rewrite_prompt": brief.get("vo_rewrite_prompt") or "",
+                         "segment_settings": settings})
+
+
+def demo_hash(brief):
+    """A rebuilt demo needs its own release even when the script and settings are unchanged."""
+    return _fingerprint({"configuration_hash": configuration_hash(brief), "job_id": brief.get("job_id"),
+                         "demo_cut_ids": sorted(set(brief.get("demo_cut_ids") or []))})
 
 
 def brief_hash(brief):
@@ -115,6 +148,7 @@ def permits_preview(brief):
             and isinstance(a.get("instruction"), str) and bool(a["instruction"].strip())
             and a.get("quantity") == 1 and type(a.get("quantity")) is int
             and a.get("copy_hash") == copy_hash(brief)
+            and a.get("configuration_hash") == configuration_hash(brief)
             and sorted(a.get("ai_tags") or []) == aigc_tags(brief)
             and a.get("review_pending") is True)
 
@@ -141,7 +175,18 @@ def approval_problem(brief):
     if not a.get("by"):
         return "没有人审记录，要走 review_doc.py sync 或 approve"
     if a.get("copy_hash") != copy_hash(brief):
-        return f"{a['by']} 审过之后脚本内容或配置又改了，要重新给人看"
+        return f"{a['by']} 审过之后文案或画面条件又改了，要重新给人看"
+    return None
+
+
+def configuration_problem(brief):
+    if permits_preview(brief):
+        return None
+    approval = brief.get("configuration_approval") or {}
+    if not approval.get("by"):
+        return "脚本配置还没获用户放行（review_doc.py approve-config）"
+    if approval.get("configuration_hash") != configuration_hash(brief):
+        return "配置确认后脚本或配置有变化，要交回当前配置重新确认"
     return None
 
 
@@ -177,8 +222,10 @@ def demo_problem(brief):
     a = brief.get("demo_approval") or {}
     if not a.get("by"):
         return "demo 还没人审过（review_doc.py approve-demo）"
-    if a.get("copy_hash") != copy_hash(brief):
+    if a.get("configuration_hash") != configuration_hash(brief):
         return f"{a['by']} 审过 demo 之后脚本内容或配置又改了，要重新出 demo"
+    if a.get("demo_hash") != demo_hash(brief):
+        return "demo 任务或成片已更换，需要确认本次 demo"
     return None
 
 

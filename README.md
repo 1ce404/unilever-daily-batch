@@ -2,7 +2,7 @@
 
 联合利华清扬、力士、AHC、HC、多芬与力士沐浴的千川／逛逛批量混剪 Skill。
 
-**确认 brief → 直接建脚本、对话改稿 → 1 条 demo 混剪列表人审 → 补齐整批 → 统一渲染 → 平台审核 → 分享。**
+**确认 brief → 直接建文案、对话改稿 → 配置确认 → 1 条 demo 混剪列表人审 → 补齐整批 → 统一渲染 → 平台审核 → 分享。**
 
 默认每 10 条拆一份 brief，AHC 每 15 条；余量单列。brief 只有编号、条数、交期和一句话方向，确认前不做素材、结构或包装规划。demo 计入总数，10 条保留 1 条 demo 就再补 9 条；本次范围的所有 brief 齐备后才进入渲染审核。QC 标准和判定统一由平台决定，本仓库不维护本地 QC 门禁。
 
@@ -26,7 +26,7 @@ python3 -I scripts/sync_skill.py --apply
 | `SKILL.md` | 阶段、停点、计数与授权边界 |
 | `references/brief.md` | 四列表、10／15 拆分、局部调整 |
 | `references/mcp-flow.md` | 建稿、demo、补齐整批、统一渲染审核分享 |
-| `references/platform.md` | 最新工具字段、口径读写、批量状态、页面地址 |
+| `references/platform.md` | 工具加载、两阶段脚本字段、画面编排、资源入口、批量状态与页面 |
 | `references/writing.md` | 按当前口径写稿、对话修改原脚本 |
 | `references/aigc-production.md` | 按需生成新素材并交人审 |
 | `references/rework.md` | 指定产物返工与恢复 |
@@ -36,4 +36,4 @@ python3 -I scripts/sync_skill.py --apply
 
 运行数据放技能目录外的 `runs/YYYYMMDD/`。旧版 `lint_copy.py`、QC 分册、质量阈值和卡审库已移除，人审命令只记录真实确认。
 
-本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `8820750`（2026-12-09）；业务以本技能的 brief、对话改稿和整批交付流程为准。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。
+本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `9e41e79`（2026-12-10）；同步先文案后配置、画面编排、按需加载、最新资源入口和 demo 重做能力；业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。

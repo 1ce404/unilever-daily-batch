@@ -1,12 +1,11 @@
 # 工具能力与缺口处理
 
-当前契约摘要见 [platform.md](platform.md)。旧的“无生成任务查询／无法同任务续生成／无批量渲染／读不到实际改写与音色”记录已过时，不再据此绕行。
+当前基线与契约见 [platform.md](platform.md)。GEA direct 工具先点名加载、下一步调用，Unknown tool／未加载不等于业务对象不存在。脚本内连接器与其他环境按其实际入口处理。
 
-- 生成进度用 `get_video_cut_generation`；同任务补量用 `continue_video_cut_generation`。
-- 本批混剪用 `list_video_cut_generation_cuts`，不再用旧的 `list_video_cuts`。
-- 渲染用 `render_video_cuts / get_render_jobs`，素材轮询用 `get_material_generations`。
-- `get_video_cut` 可返回实际 `voiceover_rewrite` 与音色字段，无需从字幕猜回口播。
-- AI 起草脚本链路已下线；Agent 按当前 `video_script_create` 自己写。`video_script_rewrite / publish_copy_generate` 无读口，不尝试读取。
-- 资源库／字幕样式维护、撤回分享等不在本轮工具面时如实报告，交用户在平台处理。不用代码调私有接口，也不新增临时平台调用脚本。
+当前音色只按人设描述 `search_tts_voices`，试听用 `generate_speech`；音色浏览、旧试听名、贴图描述搜索、模型目录、补切片封面工具已撤下，不在必读／加载清单中保留。贴图用分类或名称关键词，模型读 [AIGC 档位](aigc-production.md#模型档位)，补封面去后台。
 
-发现能力缺口时，先核本轮工具定义，再记实际报错、受影响对象和可行下一步。未经确认的缺口不写成永久限制。
+生成状态、同任务续生成、批量渲染、实际改写和音色字段均已有工具。新增 `delete_video_cut_generations` 会连带删成片，不能当作缺量或列表混乱的自动修复；授权与恢复见 [rework.md](rework.md#demo-不满意重做)。
+
+AI 起草脚本已下线，Agent 自己写；脚本 product_id 必填，原有“缺了会落null”的记录不再适用。画面时长过滤参数不再生效，material_missing 不靠调时长参数修复。调整产品所属空间、资源库／字幕样式维护、撤回分享等本轮未提供的能力，按真实边界交后台处理。
+
+发现缺口先核本轮定义，再记报错、受影响对象与下一步。不用代码调私有接口，不新增临时平台调用脚本。

@@ -11,15 +11,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import brief_card
 import review_doc as rd
 from common import load_config, aigc_problem, approval_problem, copy_hash, demo_first, demo_problem, permits_preview, delivery_name, script_quantity_problem
+from common import configuration_hash, configuration_problem, demo_hash
 
 PRODUCT = {'full_name': '清扬控油蓬松洗发水', 'name_aliases': ['清扬控油蓬松洗发水'],
            'ingredient_terms': ['SCA'], 'intro_footage': ['产品外观']}
 
 
-def brief(tags=None):
+def brief(tags=None, configured=True):
     b = {'brief_id': 'B1', 'product_key': 'p', 'status': 'approved', 'quantity': 10,
          'segments': [{'id': '1', 'role': '钩子', 'text': '开头', 'visual_tags': tags or ['产品外观']}]}
     b['approval'] = {'by': '用户', 'note': '通过', 'copy_hash': copy_hash(b)}
+    if configured:
+        b['configuration_approval'] = {'by': '用户', 'note': '配置可以', 'configuration_hash': configuration_hash(b)}
     return b
 
 
@@ -77,7 +80,7 @@ class ReviewGateTest(unittest.TestCase):
         b = brief()
         self.assertIsNone(approval_problem(b))
         b['segments'][0]['text'] = '改过的开头'
-        self.assertIn('脚本内容或配置又改了', approval_problem(b))
+        self.assertIn('文案或画面条件又改了', approval_problem(b))
 
     def test_aigc_footage_needs_recorded_review(self):
         b = brief(['AI-1124-夫妻对话'])
@@ -107,7 +110,7 @@ class ReviewGateTest(unittest.TestCase):
     def test_demo_only_permission_is_one_draft_demo_not_an_approval(self):
         b = {'brief_id': 'B1', 'status': 'draft', 'segments': [{'id': '1', 'text': '开头', 'visual_tags': ['x']}]}
         b['demo_production_authorization'] = {'mode': 'demo_only_before_review', 'by': '用户', 'instruction': '先做demo',
-                                              'quantity': 1, 'copy_hash': copy_hash(b), 'ai_tags': [],
+                                              'quantity': 1, 'copy_hash': copy_hash(b), 'configuration_hash': configuration_hash(b), 'ai_tags': [],
                                               'review_pending': True}
         self.assertTrue(permits_preview(b))
         self.assertIsNone(approval_problem(b))
@@ -141,6 +144,7 @@ class ReviewGateTest(unittest.TestCase):
         b = brief()
         b.update(product_key=key, brand=cfg['brand_key'], date='2026-11-30', direction='聚会出场', selling_point='香')
         b['approval']['copy_hash'] = copy_hash(b)
+        b['configuration_approval']['configuration_hash'] = configuration_hash(b)
         b['demo_first'] = False
         b['demo_skip_instruction'] = '这批不用demo'
         with tempfile.TemporaryDirectory() as root:
@@ -190,16 +194,19 @@ class ReviewRecordsTest(unittest.TestCase):
         b['new_aigc_segment_ids'].append('another-source')
         self.assertIn('新增素材', aigc_problem(b))
 
-    def test_configuration_edit_invalidates_script_and_demo_but_delivery_date_does_not(self):
+    def test_resource_change_reopens_configuration_and_demo_only(self):
         b = brief()
         b['config'] = {'speech_rate': 1.4}
         b['approval']['copy_hash'] = copy_hash(b)
-        b['demo_approval'] = {'by': '用户', 'copy_hash': copy_hash(b)}
+        b['configuration_approval']['configuration_hash'] = configuration_hash(b)
+        b['demo_approval'] = {'by': '用户', 'copy_hash': copy_hash(b), 'configuration_hash': configuration_hash(b), 'demo_hash': demo_hash(b)}
         b['delivery_date'] = '2026-12-11'
         self.assertIsNone(approval_problem(b))
+        self.assertIsNone(configuration_problem(b))
         self.assertIsNone(demo_problem(b))
         b['config']['speech_rate'] = 1.2
-        self.assertIsNotNone(approval_problem(b))
+        self.assertIsNone(approval_problem(b))
+        self.assertIsNotNone(configuration_problem(b))
         self.assertIsNotNone(demo_problem(b))
 
     def test_brief_confirmation_and_script_confirmation_are_separate(self):
@@ -245,6 +252,113 @@ class ReviewRecordsTest(unittest.TestCase):
             path.write_text(json.dumps(b))
             rd.approve({'banned_words': {'error': ['开头']}}, run, ['B1'], '用户', '正文确认')
             self.assertIsNone(approval_problem(json.loads(path.read_text())))
+
+
+class TwoStageScriptTest(unittest.TestCase):
+    def test_rebuilt_demo_does_not_inherit_the_previous_cut_release(self):
+        b = brief()
+        b.update(job_id='old-task', demo_cut_ids=['old-cut'])
+        b['demo_approval'] = {'by': '用户', 'configuration_hash': configuration_hash(b), 'demo_hash': demo_hash(b)}
+        self.assertIsNone(demo_problem(b))
+        b.update(job_id='new-task', demo_cut_ids=['new-cut'])
+        self.assertIsNone(approval_problem(b))
+        self.assertIsNone(configuration_problem(b))
+        self.assertIsNotNone(demo_problem(b))
+
+    def test_script_release_allows_configuration_but_not_demo(self):
+        with tempfile.TemporaryDirectory() as root:
+            run = Path(root)
+            (run / 'briefs').mkdir()
+            path = run / 'briefs/B1.json'
+            path.write_text(json.dumps(brief(configured=False)))
+            with self.assertRaises(SystemExit) as ready:
+                rd.gate({}, run, ['B1'], 'config')
+            self.assertEqual(ready.exception.code, 0)
+            with self.assertRaises(SystemExit) as held:
+                rd.gate({}, run, ['B1'], 'demo')
+            self.assertEqual(held.exception.code, 1)
+            rd.approve_demo({}, run, ['B1'], '用户', '仍缺配置确认')
+            self.assertNotIn('demo_approval', json.loads(path.read_text()))
+            rd.approve_config({}, run, ['B1'], '用户', '当前配置可以，出一条demo')
+            saved = json.loads(path.read_text())
+            self.assertEqual(saved['configuration_approval']['note'], '当前配置可以，出一条demo')
+            self.assertNotIn('demo_approval', saved)
+            with self.assertRaises(SystemExit) as ready:
+                rd.gate({}, run, ['B1'], 'demo')
+            self.assertEqual(ready.exception.code, 0)
+            with self.assertRaises(SystemExit) as held:
+                rd.gate({}, run, ['B1'], 'bulk')
+            self.assertEqual(held.exception.code, 1)
+
+    def test_configuration_cannot_substitute_for_script_release(self):
+        with tempfile.TemporaryDirectory() as root:
+            run = Path(root)
+            (run / 'briefs').mkdir()
+            b = brief(configured=False)
+            b.update(status='draft')
+            b.pop('approval')
+            path = run / 'briefs/B1.json'
+            path.write_text(json.dumps(b))
+            rd.approve_config({}, run, ['B1'], '用户', '配置可以')
+            self.assertNotIn('configuration_approval', json.loads(path.read_text()))
+
+    def test_segment_effect_change_reopens_configuration_without_reopening_copy(self):
+        b = brief()
+        b['segments'][0]['sound_effects'] = {'mode': 'category', 'volume': 0.5, 'props': {'category': '提示音'}}
+        self.assertIsNone(approval_problem(b))
+        self.assertIsNotNone(configuration_problem(b))
+
+    def test_visual_condition_change_invalidates_both_releases(self):
+        b = brief()
+        b['segments'][0]['visual_tags'] = ['另一个标签']
+        self.assertIsNotNone(approval_problem(b))
+        self.assertIsNotNone(configuration_problem(b))
+
+    def test_reading_candidate_counts_does_not_reopen_script_or_configuration(self):
+        b = brief()
+        for count in [0, 5, None]:
+            b['segments'][0]['visual_count'] = count
+            self.assertIsNone(approval_problem(b))
+            self.assertIsNone(configuration_problem(b))
+
+    def test_explicit_arrangement_changes_reviewed_visual_condition_and_does_not_mutate_payload(self):
+        import copy
+        b = brief()
+        b['segments'][0]['visual'] = {'mode': 'material_segment', 'props': {'product_id': 'id', 'tags': ['使用演示']}}
+        before = copy.deepcopy(b)
+        fingerprint = copy_hash(b)
+        self.assertEqual(b, before)
+        b['segments'][0]['visual']['arrangement_mode'] = 'random_interval'
+        self.assertEqual(copy_hash(b), fingerprint)
+        b['segments'][0]['visual']['arrangement_mode'] = 'full_sequence'
+        self.assertNotEqual(copy_hash(b), fingerprint)
+
+    def test_preview_permission_is_bound_to_configuration_as_well_as_copy(self):
+        b = {'status': 'draft', 'segments': [{'id': '1', 'text': 'demo口播'}]}
+        b['demo_production_authorization'] = {'mode': 'demo_only_before_review', 'by': '用户', 'instruction': '先只做一条demo',
+                                              'quantity': 1, 'copy_hash': copy_hash(b), 'configuration_hash': configuration_hash(b),
+                                              'ai_tags': [], 'review_pending': True}
+        self.assertTrue(permits_preview(b))
+        b['config'] = {'tts': {'speech_rate': 1.1}}
+        self.assertFalse(permits_preview(b))
+
+    def test_rendered_script_uses_current_visual_counts_and_native_content(self):
+        with tempfile.TemporaryDirectory() as root:
+            run = Path(root)
+            (run / 'briefs').mkdir()
+            b = brief()
+            b.update(brand='test', date='2026-12-10', direction='使用演示')
+            b['segments'] = [{'id': '1', 'type': 'dubbing', 'content': '实际正文',
+                              'visual': {'mode': 'material_segment', 'arrangement_mode': 'full_sequence', 'props': {'tags': ['使用实录']}},
+                              'visual_count': None}]
+            (run / 'briefs/B1.json').write_text(json.dumps(b))
+            rd.render({'brand': '测试品牌', 'brand_key': 'test', 'products': {'p': {'full_name': '测试产品'}}}, run)
+            text = (run / 'review-test.md').read_text()
+            self.assertIn('实际正文', text)
+            self.assertIn('使用实录', text)
+            self.assertIn('数不出', text)
+            self.assertNotIn('| 秒数 |', text)
+            self.assertNotIn('QC', text)
 
 
 if __name__ == '__main__':
