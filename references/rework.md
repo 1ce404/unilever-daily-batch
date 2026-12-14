@@ -12,6 +12,8 @@
 | 用户点名改时间轴 | `get_video_cut(with_draft=true)` 留原稿 → 改指定内容 → `update_video_cut(cut_id,draft)` 整份回写 → 回读；交付时以新键重渲、重审 |
 | 用户点名改单段口播 | 从 `voiceover_rewrite` 定位段，`rewrite_video_cut_segment_voiceover` 改该段，保留非点名标记；交付时重渲重审 |
 | 改平台审核口径 | 仅有明确授权才改；它影响之后的审核，不回填旧结论。按指定 cut 重审，不重生成 |
+| 改分享上的发布标题／话题 | 读当前 revision → 按需生成并查询草稿 → 在已授权范围 save → read 回查；见 [delivery.md](delivery.md#分享层发布文案)，不重建分享或重生成视频 |
+| 查询分发码进度 | 按现有 share_id／batch_id 调 status，不重新 create；参数改变先重新 preview，见 [delivery.md](delivery.md#抖音分发码) |
 | 换已交付版本 | 先 `get_video_share`，`update_video_share` 整份替换该清单；超原分享来源范围时报清限制，按授权另建完整分享再更新分组，保留其他成员 |
 
 共享模板、产品和既有素材不作为普通返工的隐含授权；只改本次指定产物，修改范围先说明，授权已有时不重复问。

@@ -15,7 +15,7 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 - 有终端时，可在本技能目录用 `python3 -I scripts/<命令>.py`；运行资料放技能目录外的 `$R`，品牌 `$C` 为 `qingyang / lux / ahc / hc / dove / luxpc`。本地命令只辅助读资料、拆排期和记录人审。GEA 无终端时用飞书连接器及本次资源的读取入口，按相同流程执行，不要求本地文件或命令回执。
 - 本地安装开工前可用 `scripts/sync_skill.py --apply` 原地更新；有本地改动先保留并报告，在途生产保持原版本。不要在更新本技能源码时运行自更新。
 - `config/` 保留品牌映射、产品定位、历史事实与命名；它不是当前库存、机制或平台口径的证明。事实取 Remix 当前产品资料与飞书当期原文；价格、促销和已过期日期须重新核实。只读本阶段需要的资料。
-- 有 `video-remix` 时按需读其字段与组装分册；本业务的阶段与停点以这里为准。通用方案确认并入 brief 确认；脚本按最新流程先文案与画面条件、后规格与资源，两阶段分别交回。brief 不扩展为素材／包装规划或 QC 对照表。独立使用的工具摘要在 [mcp-flow.md](references/mcp-flow.md) 与 [platform.md](references/platform.md)。
+- 有 `video-remix` 时按新版“用法／工具契约”分册读取，入口与字段地图见 [platform.md](references/platform.md#上游分册与读取范围)；本业务的阶段与停点以这里为准。通用方案确认并入 brief 确认；脚本按最新流程先文案与画面条件、后规格与资源，两阶段分别交回。brief 不扩展为素材／包装规划或 QC 对照表。独立使用的工具摘要在 [mcp-flow.md](references/mcp-flow.md) 与 [platform.md](references/platform.md)。
 
 ## 阶段与停止点
 
@@ -46,6 +46,8 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 
 产品资料、平台提示词、已有素材和客户文档未经明确授权不改；新素材按本次生成授权补必要标签。共享变更先留原值、改后回读。事实冲突交回用户，不编造卖点、机制、价格或 id。不新增本地平台调用脚本。删除生成批次会连带删除同批成片，按 [rework.md](references/rework.md#demo-不满意重做) 核范围与授权，不能把普通改稿当删除许可。
 
+发布文案与抖音分发码按用户需求执行，流程见 [delivery.md](references/delivery.md)。普通交付授权不自动扩展成文案覆盖、发码或飞书发送授权；已有同对象同范围的明确授权不重复问。
+
 ## 页面与参考
 
 Host：`https://clipo-remix.tezign.com`。demo 优先给 `/dashboard/products/materials/cut-generations/{job_id}?product={product_id}`；脚本给 `/dashboard/products/materials/scripts/{script_id}?product={product_id}`。链接写全、id 只取真实返回，标明 brief、已生成／目标和「待你确认」。用户的 demo 人审不是 `review_video_cuts`。
@@ -58,4 +60,5 @@ Host：`https://clipo-remix.tezign.com`。demo 优先给 `/dashboard/products/ma
 | [writing.md](references/writing.md) | 实际写／改脚本时 |
 | [aigc-production.md](references/aigc-production.md) | 用户要新增 AI 素材时 |
 | [rework.md](references/rework.md) | 指定成片返工与异常恢复 |
+| [delivery.md](references/delivery.md) | 分享变更、发布文案读写、抖音分发码与状态恢复 |
 | [new-brand.md](references/new-brand.md) | 用户要求接入品牌／产品时 |

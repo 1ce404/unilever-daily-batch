@@ -30,10 +30,11 @@ python3 -I scripts/sync_skill.py --apply
 | `references/writing.md` | 按当前口径写稿、对话修改原脚本 |
 | `references/aigc-production.md` | 按需生成新素材并交人审 |
 | `references/rework.md` | 指定产物返工与恢复 |
+| `references/delivery.md` | 分享层发布文案、抖音分发码、revision／幂等与状态恢复 |
 | `config/`、`gold/` | 产品定位、资料来源、命名与历史稿；须核实当前事实 |
 | `scripts/` | 七个本地辅助文件：排期、任务卡、人审记录、原地更新；不调平台 |
 | `tests/` | 离线回归：`python3 -I -m unittest discover -s tests` |
 
 运行数据放技能目录外的 `runs/YYYYMMDD/`。旧版 `lint_copy.py`、QC 分册、质量阈值和卡审库已移除，人审命令只记录真实确认。
 
-本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `9e41e79`（2026-12-10）；同步先文案后配置、画面编排、按需加载、最新资源入口和 demo 重做能力；业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。
+本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `fcb352b`（2026-12-14）；同步新版用法／工具契约分册、分享层发布文案、抖音分发码、花字播放模式与生图参考参数；业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。

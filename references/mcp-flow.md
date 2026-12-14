@@ -16,7 +16,7 @@
 ## 配置规格与资源：文案确认后再做 ⏸
 
 1. 文案与画面条件获用户放行后，重读当前脚本及本轮 `video_script_create`；本地可用 `review_doc.py gate --stage config --brief <id>` 核记录。
-2. 按当前口径与明确要求配 `video`、封面、字幕开关／样式、BGM、TTS、贴图、水印、发布文案，以及分段 `sticker / sound_effects / remotion_effects / tts / split_screen / show_subtitle`。资源全部取真实返回；分类／文件夹随机只读 catalogs／folders，到此即停，只有点名 id 或需要模板规格才翻条目。音色只用 `search_tts_voices`，详见 [platform.md](platform.md#资源与试听)。
+2. 按当前口径与明确要求配 `video`、封面、字幕开关／样式、BGM、TTS、贴图、水印、发布文案，以及分段 `sticker / sound_effects / remotion_effects / tts / split_screen / show_subtitle`；花字 `remotion_effects.props.play_mode` 支持 segment／once，按需求选择并保留，字段含义见 [platform.md](platform.md#花字播放与模板字段)。资源全部取真实返回；分类／文件夹随机只读 catalogs／folders，到此即停，只有点名 id 或需要模板规格才翻条目。音色只用 `search_tts_voices`，详见 [platform.md](platform.md#资源与试听)。
 3. `update_video_script(script_id,title,product_id,video,config,segments,vo_rewrite_prompt)` 是整份替换：六字段中原有值带全，未填写的 `vo_rewrite_prompt` 不自行编写。每段 `visual` 的 `mode / props / arrangement_mode` 与既有分段设置原样保留，只改本次要求的字段；旧 `effect` 也不能因整体回写被意外清掉。遗漏产品 id 报 422，遗漏其他配置可能恢复缺省。
 4. 回读确认本次字段真实保存、既有字段没被写丢；配置发现文案也需修改则先交该脚本文案确认。`get_video_script_visual_counts` 重读后只列真实缺料，不自动补料或降条件。写入丢键应修正，不能把写入失败称为已配置。
 5. 给脚本页与简明配置摘要，点明分段音效／贴图／花字／分屏等落在哪些段；水印、音色或资源缺口等待定项一并交回，**停下等配置放行**。不以“已经核过”代替用户确认，也不增加本地 QC 标准或机器通过结论。
@@ -61,7 +61,7 @@
 5. 同品牌当天分组先 `list_video_share_groups` 找已有，没有再 `create_video_share_group`；分享 `create_video_share` 带真实 `product_id / script_id` 归属及 `group_id`。更新分组清单先读全量再整份交回，保留本次范围外成员。demo 不预建空分组。
 6. `get_video_share` 核视频清单与条数，`get_video_share_group` 核成员；回读的 `share_url` 才是交付链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
 
-回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。
+回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。用户要发布标题／话题或抖音分发码时，再按 [delivery.md](delivery.md) 读取或生成；文案草稿生成成功不等于已保存，分发批次已创建不等于码已就绪。普通分享不自动触发这两条支线。
 
 ## 恢复与进度
 
