@@ -29,6 +29,8 @@ python3 -I scripts/sync_skill.py --apply
 | `references/platform.md` | 工具加载、两阶段脚本字段、画面编排、资源入口、批量状态与页面 |
 | `references/writing.md` | 按当前口径写稿、对话修改原脚本 |
 | `references/aigc-production.md` | 按需生成新素材并交人审 |
+| `references/qingyang-production.md` | 清扬已确认的静帧先审、CR 2.5-r2v、自然动作、素材轮换与命名 |
+| `references/dam-delivery.md` | 分享直接入 DAM 与抖音分发码、发布文案及结果回查 |
 | `references/rework.md` | 指定产物返工与恢复 |
 | `config/`、`gold/` | 产品定位、资料来源、命名与历史稿；须核实当前事实 |
 | `scripts/` | 七个本地辅助文件：排期、任务卡、人审记录、原地更新；不调平台 |
@@ -37,3 +39,5 @@ python3 -I scripts/sync_skill.py --apply
 运行数据放技能目录外的 `runs/YYYYMMDD/`。旧版 `lint_copy.py`、QC 分册、质量阈值和卡审库已移除，人审命令只记录真实确认。
 
 本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `9e41e79`（2026-12-10）；同步先文案后配置、画面编排、按需加载、最新资源入口和 demo 重做能力；业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。
+
+2026.12.14.1 基于 GitHub main `7419e60` 合并清扬用户制作约定，并按 12 月 14 日当前 MCP 定义补充分享直入 DAM。该入口同时创建抖音分发码，尚未在本次更新中执行真实入库；更新或保存发布文案不等于发布视频。未合入 main 的定制安装不得用 `sync_skill.py --apply` 覆盖，先核 `.skill-version.json` 的分支、基线和当前改动。

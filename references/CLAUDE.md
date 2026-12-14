@@ -7,6 +7,8 @@
 - platform.md：同步自 video-remix 的工具加载、脚本字段、画面编排、资源、口径、任务和页面摘要。
 - writing.md：正文、画面与资源、脚本交回和修改。
 - aigc-production.md：按需补新素材、当前模型参数、落库标签与人审。
+- qingyang-production.md：清扬已确认的人物静帧／动态链路、素材池、自然动作、实拍轮换、包装与命名；任务最新指令优先。
+- dam-delivery.md：从分享直接走工作空间 DAM 连接，预览／创建／状态回查、发布文案与伴随分发码的授权范围。
 - rework.md：指定成片返工、异常恢复、demo 批次重做与删除授权、特殊授权与进度。
 - mcp-gaps.md：当前能力与实际缺口的处理方式。
 - new-brand.md：按用户要求接入品牌和产品。

@@ -1,6 +1,6 @@
 ---
 name: unilever-daily-batch
-description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的千川／逛逛批量混剪：读取排期、按 10 条（AHC 15 条）拆 brief、确认后直接建文案并对话改稿、确认配置，demo 混剪列表人审后补齐整批，再统一渲染、平台审核和分享。用于日常排期生产、续做、查进度和指定成片返工。
+description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的千川／逛逛批量混剪：读取排期、拆 brief、建稿与配置确认、按需生成 AI 素材，demo 人审后补齐整批，再统一渲染、平台审核、分享及按授权直接入 DAM。用于日常排期生产、续做、查进度、指定成片返工和交付入库。
 ---
 
 # 联合利华批量混剪
@@ -15,6 +15,7 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 - 有终端时，可在本技能目录用 `python3 -I scripts/<命令>.py`；运行资料放技能目录外的 `$R`，品牌 `$C` 为 `qingyang / lux / ahc / hc / dove / luxpc`。本地命令只辅助读资料、拆排期和记录人审。GEA 无终端时用飞书连接器及本次资源的读取入口，按相同流程执行，不要求本地文件或命令回执。
 - 本地安装开工前可用 `scripts/sync_skill.py --apply` 原地更新；有本地改动先保留并报告，在途生产保持原版本。不要在更新本技能源码时运行自更新。
 - `config/` 保留品牌映射、产品定位、历史事实与命名；它不是当前库存、机制或平台口径的证明。事实取 Remix 当前产品资料与飞书当期原文；价格、促销和已过期日期须重新核实。只读本阶段需要的资料。
+- 清扬制作时另读 [qingyang-production.md](references/qingyang-production.md)：保留用户已确认的静帧先审、CR Seedance 2.5-r2v、自然动作、每 AI 分镜 4 条池、实拍轮换、包装和严格命名。它是清扬约定，不扩展为其他品牌的通用门禁；任务最新明确指令优先。
 - 有 `video-remix` 时按需读其字段与组装分册；本业务的阶段与停点以这里为准。通用方案确认并入 brief 确认；脚本按最新流程先文案与画面条件、后规格与资源，两阶段分别交回。brief 不扩展为素材／包装规划或 QC 对照表。独立使用的工具摘要在 [mcp-flow.md](references/mcp-flow.md) 与 [platform.md](references/platform.md)。
 
 ## 阶段与停止点
@@ -28,9 +29,11 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 | ④ 新 AIGC 素材（需要才做）⏸ | 按脚本实际缺口与用户要求处理 | 生成后给素材人审；用已有素材不加此步骤 |
 | ⑤ demo 混剪 ⏸ | 每 brief 默认只生成 1 条，给本次任务混剪列表 | 用户在平台预览后回对话确认；此阶段不渲染、不送成片审核、不建分享 |
 | ⑥ 补齐本批混剪 | demo 通过后，按实际落库混剪数补到各 brief 目标 | 本次确认范围的所有 brief 齐备前，不启动交付处理 |
-| ⑦ 统一处理与交付 | 整批齐备后按已授权范围渲染 → 平台审核 → 分享 | 回读条数和真实分享链接，按需求下载；不逐动作重复确认 |
+| ⑦ 统一处理与交付 | 整批齐备后按已授权范围渲染 → 平台审核 → 分享；需要时从分享直接入 DAM | 回读条数、链接及入库真实结果，按需求下载；不逐动作重复确认 |
 
 拆分仍为默认 **每 10 条一份，AHC 每 15 条一份**；不足一份的余量单列，同方向也按数量拆。产品、渠道、交期、原需求方向不同分别计算。用户明确指定其他拆法时按原话执行。见 [brief.md](references/brief.md)。
+
+用户要求导出后入库时，优先走 [dam-delivery.md](references/dam-delivery.md) 的 `manage_share_distribution`：分享 → 预览 → 按授权创建 → 回查 DAM 入库与分发码。当前入口同时建抖音分发码，不把它描述为纯归档或已发布到抖音；仅更新 skill 不触发入库。
 
 ## 两种数量与确认
 
@@ -57,5 +60,7 @@ Host：`https://clipo-remix.tezign.com`。demo 优先给 `/dashboard/products/ma
 | [platform.md](references/platform.md) | 工具加载、两阶段脚本字段、画面编排、资源与任务 |
 | [writing.md](references/writing.md) | 实际写／改脚本时 |
 | [aigc-production.md](references/aigc-production.md) | 用户要新增 AI 素材时 |
+| [qingyang-production.md](references/qingyang-production.md) | 清扬人物、AI 素材池、实拍轮换、包装与命名 |
+| [dam-delivery.md](references/dam-delivery.md) | 用户要成片直接入 DAM／分发码时 |
 | [rework.md](references/rework.md) | 指定成片返工与异常恢复 |
 | [new-brand.md](references/new-brand.md) | 用户要求接入品牌／产品时 |

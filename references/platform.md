@@ -2,6 +2,8 @@
 
 同步来源：[video-remix main](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix)，基线提交 `9e41e79a85a1f4253105d12c26ac806c8133f8d5`（2026-12-10）。本页摘录当前字段、两阶段建稿与工具使用方法；不复制本地 QC 规则、自检表或额外 brief 规划。业务流程见 [mcp-flow.md](mcp-flow.md)。具体 schema、可用性与服务端错误以本轮环境为准。
 
+2026-12-14 当前 Clipo MCP 新增核对：`manage_share_publish_copy` 管分享发布文案；`manage_share_distribution` 管 DAM 归档与抖音分发码。交付时才加载，参数及流程见 [dam-delivery.md](dam-delivery.md)。此补充来自当前工具定义，未执行真实入库验证，不把它归入上述旧基线已验证能力。
+
 ## 工具加载
 
 GEA 启用工具分档时，首次 direct 调某域操作前用 `searchTools({load:["clipo-remix__操作名",...]})` 点名加载，**下一步才调用**，同一响应加载并调用会报 `Tool is not loaded`。名字须带 `clipo-remix__` 前缀，错一个会使整次加载失败；只取本阶段所需，不整包加载 connector。示例：

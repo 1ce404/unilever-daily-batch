@@ -63,6 +63,10 @@
 
 回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。
 
+### 成片从分享直接入 DAM
+
+用户要求直接入库／分发时，接 [dam-delivery.md](dam-delivery.md)：以实际单份 `share_id` 调 `manage_share_distribution` 的 preview → create → status，使用所属工作空间的 DAM 连接。该入口同时创建抖音分发码；不通过下载再上传绕一圈，不猜 DAM 文件夹或租户 id。分享成功、DAM 入库、分发码就绪和实际平台发布是不同状态。
+
 ## 恢复与进度
 
 保留 brief → 产品／脚本版本 → 生成任务／cut → 渲染任务／分享的对应关系。缺 id 时 `list_video_cut_generations(product_id,script_id)` 定位本批，再分页读任务混剪；范围不清就问范围，不猜 id、不从头生产。
