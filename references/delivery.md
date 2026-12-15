@@ -10,7 +10,7 @@
 - 默认每 brief 一份分享，保持 10／AHC 15 条与余量规则，不按 API 上限重拆 brief。使用品牌当天的分组时先查后复用。分组清单更新先读现状，再整份回写，保留本次范围外成员。
 - 清扬常规交付从对应产品的「视频交付」选取实际分享，同步到当天 DAM 目录并交回该目录链接。另有分组分享需求时处理分组。多稿归并与归档按 [清扬每日 DAM 入库与分享](dam-delivery.md#清扬每日-dam-入库与分享)。
 - 分享 `cut_ids` 与分组 `video_share_ids` 每份按≤200；标题、视频名前缀和分组名≤100字，单条视频名称≤120字。名称放不下时说明受限字段，不能擅改已确认产品、分类或命名内容。
-- `get_video_share` 回读 videos 的实际 cut_id、条数与 share_url；分组用 `get_video_share_group` 核成员。改分享清单是整份替换，不能用空清单清空；只改单条名称用 `rename_share_video`。
+- `get_video_share` 回读 videos 的实际 cut_id、条数与 share_url；videos[] 还含 name／duration_seconds／现签 video_url／可空 cover_url，可按 [presentation.md](presentation.md) 展示。分组用 `get_video_share_group` 核成员。改分享清单是整份替换，不能用空清单清空；只改单条名称用 `rename_share_video`。
 - share_url 是长期页面，视频／下载地址是现签媒体；分享页没有人审按钮。完成后贴当前真实链接，并区分已分享、已下载、文案已保存和分发码已就绪。
 
 ## 分享层发布文案

@@ -5,6 +5,7 @@
 - brief.md：快速确认表、默认拆分与局部调整。
 - mcp-flow.md：先文案后配置、分阶段确认、demo 人审、整批补量与统一交付。
 - platform.md：同步自 video-remix 的工具加载、脚本字段、画面编排、资源、口径、任务和页面摘要。
+- presentation.md：同步 message-ui 的图片、视频、音频与页面展示；GEA 围栏契约、真实地址与其他环境回退。
 - writing.md：正文、画面与资源、脚本交回和修改。
 - aigc-production.md：按需补新素材、当前模型参数、落库标签与人审。
 - qingyang-production.md：清扬已确认的人物静帧／动态链路、素材池、自然动作、实拍轮换、包装与命名；任务最新指令优先。

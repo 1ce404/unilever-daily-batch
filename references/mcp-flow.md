@@ -4,7 +4,7 @@
 
 ## 脚本文案：brief 确认后直接建稿 ⏸
 
-一个 brief 一份脚本，脚本数不按视频出片条数增加。GEA 先按 [工具加载](platform.md#工具加载) 载入本阶段用的操作，下一步再调用；建文案时不加载音色／BGM 等资源工具。
+一个 brief 一份脚本，脚本数不按视频出片条数增加。GEA 已知工具名与入参时可直调，需要 schema 才按 [工具加载](platform.md#工具加载) 点名，显式 load 后下一步调用；同会话已加载不重载。建文案时不查音色／BGM 等资源工具。
 
 1. 读取 `get_product` 和本轮 `get_product_prompts(product_id,prompt_type="video_script_create")` 全文，只在写稿时按需读团队参考。空 prompt 与读取失败分开处理。产品 `segment_tags` 中已登记且 count 为 0 的标签也可用于脚本，不因当前缺料改方向。
 2. 按 [writing.md](writing.md) 写标题、语言、各段纯文案与画面条件：`id / type / content / ai_rewrite / visual`。`visual` 用当前产品真实标签，一段一个。此时不查音色、BGM、字体等资源，不提前配成片规格；`vo_rewrite_prompt` 默认不填。
@@ -32,6 +32,8 @@
 1. `generate_video_cuts(script_id, quantity=1)`，配置含水印均取脚本自身 `config`，保存 `job_id`。
 2. 用 `get_video_cut_generation(job_id)` 查询到终态；分页 `list_video_cut_generation_cuts(job_id,skip,limit)` 回查实际落库 `cut_id`。需要正文用 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴才加 `with_draft=true`。
 3. 给本次任务的混剪列表：`https://clipo-remix.tezign.com/dashboard/products/materials/cut-generations/{job_id}?product={product_id}`，标 brief、1／目标条数与「待你确认」，停下等待用户在平台预览后回对话确认。
+
+支持 GEA `clipo-ui` 时可按 [presentation.md](presentation.md) 嵌入本次任务页，仍保留文字与页面链接。未渲染 demo 没有成片地址，不为展示播放器启动渲染。
 
 **到这里结束 demo，不调用渲染、成片 AI 审核、分享或分享分组，不生成下载地址。** `output_status=pending`、尚无平台审核结论均为正常；用户看列表的人审不是 `review_video_cuts`。目标只有 1 条也先等这次确认。
 

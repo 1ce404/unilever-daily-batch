@@ -11,7 +11,7 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 
 ## 执行与资料
 
-- 混剪生产与分享管理走当前环境的 Clipo Remix MCP，字段以本轮工具定义为准。清扬每日入库优先使用 Remix 交付页的「同步到 DAM」。GEA 分档工具按域点名加载、下一步再调用，不整包加载；其他环境按实际工具入口。详见 [platform.md](references/platform.md#工具加载)。平台不可达时报告阻塞，不改用代码调接口。
+- 混剪生产与分享管理走当前环境的 Clipo Remix MCP，字段以本轮工具定义为准。清扬每日入库优先使用 Remix 交付页的「同步到 DAM」。GEA 已知确切工具名与入参可直接调用，需要 schema 才点名加载；同会话不重复加载。其他环境按实际工具入口，详见 [platform.md](references/platform.md#工具加载)。平台不可达时报告阻塞，不改用代码调接口。
 - 有终端时，可在本技能目录用 `python3 -I scripts/<命令>.py`；运行资料放技能目录外的 `$R`，品牌 `$C` 为 `qingyang / lux / ahc / hc / dove / luxpc`。本地命令只辅助读资料、拆排期和记录人审。GEA 无终端时用飞书连接器及本次资源的读取入口，按相同流程执行，不要求本地文件或命令回执。
 - 本地安装开工前可用 `scripts/sync_skill.py --apply` 原地更新；有本地改动先保留并报告，在途生产保持原版本。不要在更新本技能源码时运行自更新。
 - `config/` 保留品牌映射、产品定位、历史事实与命名；它不是当前库存、机制或平台口径的证明。事实取 Remix 当前产品资料与飞书当期原文；价格、促销和已过期日期须重新核实。只读本阶段需要的资料。
@@ -29,7 +29,7 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 | ④ 新 AIGC 素材（需要才做）⏸ | 按脚本实际缺口与用户要求处理 | 生成后给素材人审；用已有素材不加此步骤 |
 | ⑤ demo 混剪 ⏸ | 每 brief 默认只生成 1 条，给本次任务混剪列表 | 用户在平台预览后回对话确认；此阶段不渲染、不送成片审核、不建分享 |
 | ⑥ 补齐本批混剪 | demo 通过后，按实际落库混剪数补到各 brief 目标 | 本次确认范围的所有 brief 齐备前，不启动交付处理 |
-| ⑦ 统一处理与交付 | 整批齐备后按已授权范围渲染 → 平台审核 → 分享。清扬每日成片从 Remix 交付页同步到 DAM | 核对 DAM 实际入库与最新排期，同一条回复给核对结果和可复制的日期目录分享文本 |
+| ⑦ 统一处理与交付 | 整批齐备后按已授权范围渲染 → 平台审核 → 分享。清扬每日成片从 Remix 交付页同步到 DAM | 回读条数与真实分享链接；清扬另核 DAM 入库与最新排期，同一条回复给核对结果和日期目录分享文本 |
 
 拆分仍为默认 **每 10 条一份，AHC 每 15 条一份**；不足一份的余量单列，同方向也按数量拆。产品、渠道、交期、原需求方向不同分别计算。用户明确指定其他拆法时按原话执行。见 [brief.md](references/brief.md)。
 
@@ -55,11 +55,14 @@ description: 联合利华清扬、力士、AHC、HC、多芬、力士沐浴的�
 
 Host：`https://clipo-remix.tezign.com`。demo 优先给 `/dashboard/products/materials/cut-generations/{job_id}?product={product_id}`；脚本给 `/dashboard/products/materials/scripts/{script_id}?product={product_id}`。链接写全、id 只取真实返回，标明 brief、已生成／目标和「待你确认」。用户的 demo 人审不是 `review_video_cuts`。
 
+需要看图、看片或试听时按 [presentation.md](references/presentation.md) 展示；GEA 支持 `clipo-ui`，其他环境用实际展示能力或链接。demo 展示任务页，不为展示额外渲染；视觉理解按需使用，不增加 QC 关卡。
+
 | 文件 | 读取时机 |
 |---|---|
 | [brief.md](references/brief.md) | 排期读取、四列表、10／15 拆分与局部调整 |
 | [mcp-flow.md](references/mcp-flow.md) | 建稿、demo、整批补量、渲染审核与分享 |
 | [platform.md](references/platform.md) | 工具加载、两阶段脚本字段、画面编排、资源与任务 |
+| [presentation.md](references/presentation.md) | 图片、视频、试听与页面的对话展示 |
 | [writing.md](references/writing.md) | 实际写／改脚本时 |
 | [aigc-production.md](references/aigc-production.md) | 用户要新增 AI 素材时 |
 | [qingyang-production.md](references/qingyang-production.md) | 清扬人物、AI 素材池、实拍轮换、包装与命名 |
