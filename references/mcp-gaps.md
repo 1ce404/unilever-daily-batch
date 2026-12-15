@@ -8,4 +8,8 @@
 
 AI 起草脚本已下线，Agent 自己写；脚本 product_id 必填，原有“缺了会落null”的记录不再适用。画面时长过滤参数不再生效，material_missing 不靠调时长参数修复。调整产品所属空间、资源库／字幕样式维护、撤回分享等本轮未提供的能力，按真实边界交后台处理。
 
+分享层实际发布文案已有 `manage_share_publish_copy(read)` 读口，可异步生成草稿并用带 revision 的 save 保存；抖音分发码已有 `manage_share_distribution(preview/create/status)`，流程见 [delivery.md](delivery.md)。不要再写成“文案只能去分享页手改”或“没有分发码工具”。
+
+GEA 的 searchTools(query) 不搜索连接器操作名；Unknown tool 先对照新版 video-remix 用法分册上的完整名字，不缩写为 list_segments 等自造名称。
+
 发现缺口先核本轮定义，再记报错、受影响对象与下一步。不用代码调私有接口，不新增临时平台调用脚本。

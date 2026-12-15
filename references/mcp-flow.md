@@ -16,7 +16,7 @@
 ## 配置规格与资源：文案确认后再做 ⏸
 
 1. 文案与画面条件获用户放行后，重读当前脚本及本轮 `video_script_create`；本地可用 `review_doc.py gate --stage config --brief <id>` 核记录。
-2. 按当前口径与明确要求配 `video`、封面、字幕开关／样式、BGM、TTS、贴图、水印、发布文案，以及分段 `sticker / sound_effects / remotion_effects / tts / split_screen / show_subtitle`。资源全部取真实返回；分类／文件夹随机只读 catalogs／folders，到此即停，只有点名 id 或需要模板规格才翻条目。音色只用 `search_tts_voices`，详见 [platform.md](platform.md#资源与试听)。
+2. 按当前口径与明确要求配 `video`、封面、字幕开关／样式、BGM、TTS、贴图、水印、发布文案，以及分段 `sticker / sound_effects / remotion_effects / tts / split_screen / show_subtitle`；花字 `remotion_effects.props.play_mode` 支持 segment／once，按需求选择并保留，字段含义见 [platform.md](platform.md#花字播放与模板字段)。资源全部取真实返回；分类／文件夹随机只读 catalogs／folders，到此即停，只有点名 id 或需要模板规格才翻条目。音色只用 `search_tts_voices`，详见 [platform.md](platform.md#资源与试听)。
 3. `update_video_script(script_id,title,product_id,video,config,segments,vo_rewrite_prompt)` 是整份替换：六字段中原有值带全，未填写的 `vo_rewrite_prompt` 不自行编写。每段 `visual` 的 `mode / props / arrangement_mode` 与既有分段设置原样保留，只改本次要求的字段；旧 `effect` 也不能因整体回写被意外清掉。遗漏产品 id 报 422，遗漏其他配置可能恢复缺省。
 4. 回读确认本次字段真实保存、既有字段没被写丢；配置发现文案也需修改则先交该脚本文案确认。`get_video_script_visual_counts` 重读后只列真实缺料，不自动补料或降条件。写入丢键应修正，不能把写入失败称为已配置。
 5. 给脚本页与简明配置摘要，点明分段音效／贴图／花字／分屏等落在哪些段；水印、音色或资源缺口等待定项一并交回，**停下等配置放行**。不以“已经核过”代替用户确认，也不增加本地 QC 标准或机器通过结论。
@@ -57,15 +57,15 @@
 1. 按 brief／脚本／任务定本批目标清单，复用当前草稿已成功的导出；其余 `render_video_cuts(cut_ids,idempotency_key=本批本版稳定键)` → `get_render_jobs(job_ids)` 整批读到终态。每批 id 不超过 100。
 2. 只将已渲染成功的成片 `review_video_cuts(cut_ids)`，用任务列表的 `ai_review_status / ai_review_result / ai_review_reason` 或 `get_video_cut().review` 读取结论。排队不算 pass；标准、原因与判定以平台为准。
 3. **此时才按当前版本平台 pass 数计算交付缺口**。渲染失败只处理失败项；审核调用失败无判定，可按原任务状态恢复；reject 按平台原因处理。只修复／补位受影响项，新增项再渲染审核，不重做整批、不自动重走 demo。重复同因失败两次或补量后 pass 仍不增长就停下报告，变更共享口径或扩大预算须有相应授权。
-4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份），用户指定其他交付分包时遵照约定。分享名用 `common.delivery_name` 或品牌 `delivery_naming`，不因 API 每轮 10 条重拆业务 brief。
-5. 同品牌当天分组先 `list_video_share_groups` 找已有，没有再 `create_video_share_group`；分享 `create_video_share` 带真实 `product_id / script_id` 归属及 `group_id`。更新分组清单先读全量再整份交回，保留本次范围外成员。demo 不预建空分组。
-6. `get_video_share` 核视频清单与条数，`get_video_share_group` 核成员；回读的 `share_url` 才是交付链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
+4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份）。清扬如按排期一行制作多稿，按已确认的归档范围合并交付，保留各方向的原文件名和序号。分享名用 `common.delivery_name` 或品牌 `delivery_naming`，不因 API 每轮 10 条重拆业务 brief。
+5. 单稿 `create_video_share` 带真实 `product_id / script_id`。同一产品的多稿合并交付用该产品的 `product_id` 和核准的 `cut_ids`，回读实际清单。清扬每日从各产品的「视频交付」处理这些分享。交付另有分组分享需求时，先用 `list_video_share_groups` 回查，缺少才用 `create_video_share_group`。更新分组成员前先读全量，保留本次范围外成员。
+6. `get_video_share` 核视频清单与条数。另有分组分享时，用 `get_video_share_group` 核成员。从 Remix 回读实际 `share_url`；清扬每日交回下文 DAM 日期目录链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
 
-回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。
+回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。用户要发布标题／话题或抖音分发码时，再按 [delivery.md](delivery.md) 读取或生成；文案草稿生成成功不等于已保存，分发批次已创建不等于码已就绪。普通分享不自动触发这两条支线。
 
-### 成片从分享直接入 DAM
+### 清扬成片同步到 DAM
 
-用户要求直接入库／分发时，接 [dam-delivery.md](dam-delivery.md)：以实际单份 `share_id` 调 `manage_share_distribution` 的 preview → create → status，使用所属工作空间的 DAM 连接。该入口同时创建抖音分发码；不通过下载再上传绕一圈，不猜 DAM 文件夹或租户 id。分享成功、DAM 入库、分发码就绪和实际平台发布是不同状态。
+清扬每日交付按 [清扬每日 DAM 入库与分享](dam-delivery.md#清扬每日-dam-入库与分享) 从 Remix 交付页同步。同步完成后在 DAM 对照最新排期，交回核对结果和可复制的日期目录分享文本。
 
 ## 恢复与进度
 

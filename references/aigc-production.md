@@ -28,3 +28,14 @@
 | minimax-video-h3-highspeed（用户点名才用） | 480p／768p | 4～15 | 支持参考生及音频，按本轮契约提交 |
 
 references[] 是 `{url,kind}`，kind=image／video／audio，使用本次现签且在生成期间可读的完整 https 地址；不要与 generate_image 的对象键引用混用。表外模型不硬套参数，说明支持范围。素材比例按当前脚本画布，声音开关按是否用素材原声。
+
+## 按需生图与参考图
+
+用户要封面、贴图或生成参考图时使用 `generate_image`，不把生成图当产品实拍或直接作为视频切片。先说明用途、数量与已有生成授权，再按本轮契约调用；只要文案或混剪列表时不额外生图。
+
+- prompt≤2000字；size 用宽x高，常用竖屏720x1280／1080x1920；output_format 为 png／jpeg，watermark 按当前明确要求。
+- 模型取工具实际枚举：默认 `doubao-seedream-5-5-261028`，需要更快更便宜时可选 `doubao-seedream-5-0-flash-260915`，不从 Agent 的对话模型名称推断生图或视频生成模型。
+- 生图 references 是本服务管理的**对象键数组**（≤10），可用已有 generate_image 返回的 images[].object_key；不是 https 地址，切片 cover_url 不能直接填。用户附件不自动变成受管对象键，缺可用入口就说明缺口，不猜键或伪称已上传。
+- 视频素材的 references 仍是 `{url,kind}`，与生图的对象键数组分开，不能互换。
+- 回读 id、images[].url／object_key／width／height；地址过期用 `get_image_generation(generation_id)` 取新地址，不把它当永久链接。图片是否可见按真实读取范围说明，不凭 prompt 反推生成结果。
+- 生图没有对应的产品提示词类别，不拿 material_generation 套它；视频素材仍在写 prompt 前读该类平台口径。
