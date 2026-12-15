@@ -113,5 +113,7 @@
       "content_type": "解决问题"
     }
   },
-  "delivery_video_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}-{n}"
+  "delivery_video_naming": "{yymmdd}-TZ-{product_naming}{grams}-AIGC-{direction_core}-{direction_detail}-{keyword}-{n}",
+  "max_videos_per_script": 10,
+  "_max_videos_per_script_note": "用户2026-12-07纠正：清扬每份脚本最多裂变10条，demo计入；不足10按实际需求。超过10拆不同口播脚本，不按返工生成次数计数。其他品牌不沿用本上限。"
 }

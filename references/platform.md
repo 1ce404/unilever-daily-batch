@@ -132,6 +132,7 @@ Host：`https://clipo-remix.tezign.com`。
 | 脚本页 | /dashboard/products/materials/scripts/{script_id}?product={product_id} |
 | 单条编辑器 | /cut/{cut_id} |
 | 切片列表 | /dashboard/products/materials?product={product_id} |
+| Remix 视频交付 | /dashboard/products/materials/shares?product={product_id} |
 | 分享／分组 | 使用 get_video_share／get_video_share_group 读回的 share_url |
 | 抖音分发码 | 使用 manage_share_distribution 的 status 读回的 claim_url |
 

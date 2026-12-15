@@ -7,7 +7,8 @@
 ## 分享与分组
 
 - `create_video_share` 只收已经导出的成片，本业务只点名当前版本平台审核 pass 的 cut。`product_id / script_id` 标记归属；跨多脚本只给产品归属。用户已授权本批交付时继续执行，不逐动作重复问。
-- 默认每 brief 一份分享，品牌当天的分组先查后复用；保持 10／AHC 15 条与余量规则，不按 API 上限重拆 brief。分组清单更新先读现状，再整份回写，保留本次范围外成员。
+- 默认每 brief 一份分享，保持 10／AHC 15 条与余量规则，不按 API 上限重拆 brief。使用品牌当天的分组时先查后复用。分组清单更新先读现状，再整份回写，保留本次范围外成员。
+- 清扬常规交付从对应产品的「视频交付」选取实际分享，同步到当天 DAM 目录并交回该目录链接。另有分组分享需求时处理分组。多稿归并与归档按 [清扬每日 DAM 入库与分享](dam-delivery.md#清扬每日-dam-入库与分享)。
 - 分享 `cut_ids` 与分组 `video_share_ids` 每份按≤200；标题、视频名前缀和分组名≤100字，单条视频名称≤120字。名称放不下时说明受限字段，不能擅改已确认产品、分类或命名内容。
 - `get_video_share` 回读 videos 的实际 cut_id、条数与 share_url；分组用 `get_video_share_group` 核成员。改分享清单是整份替换，不能用空清单清空；只改单条名称用 `rename_share_video`。
 - share_url 是长期页面，视频／下载地址是现签媒体；分享页没有人审按钮。完成后贴当前真实链接，并区分已分享、已下载、文案已保存和分发码已就绪。
@@ -37,6 +38,8 @@
 
 使用 `manage_share_distribution`，固定链路 **preview → create → status**。先确认用户需要发码及具体计划；已有相同分享、数量、分配与有效期的明确授权就沿用，不重复确认同一计划。
 
+使用实际单份 `share_id`。该工具通过分享所属工作空间的连接归档成片，同时创建抖音分发码。首次归档按 [确认入库位置](dam-delivery.md#确认入库位置) 核目标。预览位置有出入时，先报告差异。只需归档时走 [Remix 交付页同步到 DAM](dam-delivery.md#通过-remix-交付页同步到-dam)。
+
 | action | 必要入参 | 实际作用 |
 |---|---|---|
 | preview | share_id、options | 读码的分配数量、发布文案、DAM 归档位置与 source_fingerprint |
@@ -60,6 +63,7 @@ per_person_limit: 1              # 1～10000，按本次约定
 - create 必须使用 preview 的同一 options 和返回的 source_fingerprint；参数或来源内容有变化就重新 preview。幂等键为1～128位 `[A-Za-z0-9_-]`，同计划重试用同一 key；响应不明先回查已有 batch，不换 key 重建。
 - 发码对外且不可回滚，可能被领取。用户尚未授权这份具体计划时，先交可核对的预览，确认后才 create；生成普通分享不隐含发码授权。
 - status 返回就绪结果前只报真实进度。claim_url 是登录 Clipo 打开／下载二维码的地址，不能用 share_url 或现签视频地址替代。
+- 分别记录 DAM 入库与发码结果。平台缺少文件级数量或实际位置时明确写出未核实的项，按实际结果计算入库条数。部分入库失败仅恢复平台支持的失败范围。
 - `distribution_unavailable` 表示工作空间未配成片存放位置或未启用分发码，报告实际阻塞，不改参数硬试；`distribution_not_found` 核分享／批次 id；缺 options 的 domain_error 按字段错误修正。
 
 ## 恢复与边界

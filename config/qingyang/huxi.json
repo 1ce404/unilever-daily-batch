@@ -45,5 +45,20 @@
   ],
   "naming_grams": "1500g",
   "naming_code": "cryptic控油樱花1500g",
-  "naming_product": "控油樱花"
+  "naming_product": "控油樱花",
+  "task_overrides_20261202_B04": {
+    "scope": "1202-B04夫妻方向及本次10条生产；不覆盖其他方向默认规则",
+    "by": "用户",
+    "instruction": "对的，使用“两大瓶＋两小瓶＋樱花补充袋＋粉色小瓶”的CTA实拍”，用最新版skill的“男控油500g×2＋女樱花200g＋男控油100g×2＋Citrine粉色100g，共六瓶1500g；79.9元，拍一发六。”。口播不要错",
+    "product_footage_tag": "产品外观",
+    "cta_footage_tag": "CTA",
+    "cta_visible_arrangement": "两大瓶＋两小瓶＋樱花补充袋＋粉色小瓶",
+    "spoken_mechanism": [
+      "79.9元到手1500g",
+      "拍一发六"
+    ],
+    "note": "历史用户已确认案例；本次选材允许樱花补充袋，价格/总量/拍一发六按当期再次核实。人物与轮换见references/qingyang-production.md；不据画面新增赠品或展开未确认规格。",
+    "cta_source_segment_id_demo": "6adb50ef5772ef9c43bab493",
+    "cta_selection": "当前demo参考单条源；量产在同机制、同套组构成的合格CTA实拍内随机选择，不锁这一文件"
+  }
 }

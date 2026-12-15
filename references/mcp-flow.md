@@ -57,11 +57,15 @@
 1. 按 brief／脚本／任务定本批目标清单，复用当前草稿已成功的导出；其余 `render_video_cuts(cut_ids,idempotency_key=本批本版稳定键)` → `get_render_jobs(job_ids)` 整批读到终态。每批 id 不超过 100。
 2. 只将已渲染成功的成片 `review_video_cuts(cut_ids)`，用任务列表的 `ai_review_status / ai_review_result / ai_review_reason` 或 `get_video_cut().review` 读取结论。排队不算 pass；标准、原因与判定以平台为准。
 3. **此时才按当前版本平台 pass 数计算交付缺口**。渲染失败只处理失败项；审核调用失败无判定，可按原任务状态恢复；reject 按平台原因处理。只修复／补位受影响项，新增项再渲染审核，不重做整批、不自动重走 demo。重复同因失败两次或补量后 pass 仍不增长就停下报告，变更共享口径或扩大预算须有相应授权。
-4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份），用户指定其他交付分包时遵照约定。分享名用 `common.delivery_name` 或品牌 `delivery_naming`，不因 API 每轮 10 条重拆业务 brief。
-5. 同品牌当天分组先 `list_video_share_groups` 找已有，没有再 `create_video_share_group`；分享 `create_video_share` 带真实 `product_id / script_id` 归属及 `group_id`。更新分组清单先读全量再整份交回，保留本次范围外成员。demo 不预建空分组。
-6. `get_video_share` 核视频清单与条数，`get_video_share_group` 核成员；回读的 `share_url` 才是交付链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
+4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份）。清扬如按排期一行制作多稿，按已确认的归档范围合并交付，保留各方向的原文件名和序号。分享名用 `common.delivery_name` 或品牌 `delivery_naming`，不因 API 每轮 10 条重拆业务 brief。
+5. 单稿 `create_video_share` 带真实 `product_id / script_id`。同一产品的多稿合并交付用该产品的 `product_id` 和核准的 `cut_ids`，回读实际清单。清扬每日从各产品的「视频交付」处理这些分享。交付另有分组分享需求时，先用 `list_video_share_groups` 回查，缺少才用 `create_video_share_group`。更新分组成员前先读全量，保留本次范围外成员。
+6. `get_video_share` 核视频清单与条数。另有分组分享时，用 `get_video_share_group` 核成员。从 Remix 回读实际 `share_url`；清扬每日交回下文 DAM 日期目录链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
 
 回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。用户要发布标题／话题或抖音分发码时，再按 [delivery.md](delivery.md) 读取或生成；文案草稿生成成功不等于已保存，分发批次已创建不等于码已就绪。普通分享不自动触发这两条支线。
+
+### 清扬成片同步到 DAM
+
+清扬每日交付按 [清扬每日 DAM 入库与分享](dam-delivery.md#清扬每日-dam-入库与分享) 从 Remix 交付页同步。同步完成后在 DAM 对照最新排期，交回核对结果和可复制的日期目录分享文本。
 
 ## 恢复与进度
 
