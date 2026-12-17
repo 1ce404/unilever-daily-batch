@@ -1,6 +1,6 @@
 # 对话中的媒体展示
 
-同步自 video-remix 基线 `94cfc6e`（2026-12-15）引用的同仓库 `message-ui/SKILL.md`。只在用户需要看画面、听声音或看页面才能做决定时读取；文字、表格及真实页面链接仍照常交回。
+同步自 video-remix 基线 `f93d7b1`（2026-12-17）引用的同仓库 `message-ui/SKILL.md`。只在用户需要看画面、听声音或看页面才能做决定时读取；文字、表格及真实页面链接仍照常交回。
 
 GEA 工作台支持 `clipo-ui` 时使用下文契约。Codex 等其他环境按其实际媒体展示工具、附件或 Markdown 链接交回，不输出环境不识别的围栏，也不为展示额外生成、渲染或下载素材。纯文案与配置确认不加媒体块。
 
@@ -8,7 +8,8 @@ GEA 工作台支持 `clipo-ui` 时使用下文契约。Codex 等其他环境按�
 
 | 场景 | 类型 | 使用实际结果 |
 |---|---|---|
-| 新 AI 素材人审 | video | get_material_generations 的 segment.video_url 或 object_url；segment.cover_url 作 poster，caption 写实际 name／tags／review |
+| AI 候选选择 | video | get_material_generations 的 object_url，按本轮全部成功候选编号，caption 写序号、用途和待选状态，序号对应真实 job_id；未入库不编标签或审核结论 |
+| 已入库 AI 素材 | video | 选中项取得真实 segment_id 后，用 segment.video_url 或 object_url；segment.cover_url 作 poster，caption 写实际 name／tags／review，并交切片列表 |
 | 静帧、生图 | images | images[].url，说明候选、用途或尺寸；不因展示成功认定用户已通过 |
 | 音色与配音试听 | audio | 优先 search_tts_voices 的 sample_url；指定文字试听用 generate_speech 的 audio_url，注明音色、语速 |
 | 选片 | video／images | search_video_segments 或 list_product_segments(with_urls=true) 的 video_url／cover_url；只看封面用 images |
@@ -19,6 +20,8 @@ GEA 工作台支持 `clipo-ui` 时使用下文契约。Codex 等其他环境按�
 | 其他资源 | audio／images／video | BGM／音效的 url 和实际时长，贴图 url，模板 preview_url 按 preview_content_type 选 video/webm 视频或 image/png、image/gif 图片 |
 
 DAM 日期目录分享和其他外站页面用 Markdown 链接，交付文本仍按 [dam-delivery.md](dam-delivery.md) 给可复制的一行，不嵌入 GEA 白名单外的站点。
+
+候选超过单块上限时按下文限额拆成多个 video 块，保留完整连续编号；超过整份上限时，余项以带编号的真实链接交齐并说明展示范围，不能静默省略后当作用户已选。用户回复保留序号后，按 [AIGC 流程](aigc-production.md) 确认入库并回查切片；候选可播放不代表已进库。
 
 ## GEA clipo-ui 契约
 

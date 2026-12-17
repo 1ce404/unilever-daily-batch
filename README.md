@@ -29,7 +29,7 @@ python3 -I scripts/sync_skill.py --apply
 | `references/platform.md` | 工具加载、两阶段脚本字段、画面编排、资源入口、批量状态与页面 |
 | `references/presentation.md` | 对话中的图片、视频、试听、页面展示与环境兼容 |
 | `references/writing.md` | 按当前口径写稿、对话修改原脚本 |
-| `references/aigc-production.md` | 按需生成新素材并交人审 |
+| `references/aigc-production.md` | 按需生成候选、用户选择、确认入库与切片回查 |
 | `references/qingyang-production.md` | 清扬已确认的静帧先审、CR 2.5-r2v、自然动作、素材轮换与命名 |
 | `references/dam-delivery.md` | Remix 交付页同步到 DAM、原组补传、排期核对与日期目录分享 |
 | `references/rework.md` | 指定产物返工与恢复 |
@@ -40,6 +40,8 @@ python3 -I scripts/sync_skill.py --apply
 
 运行数据放技能目录外的 `runs/YYYYMMDD/`。旧版 `lint_copy.py`、QC 分册、质量阈值和卡审库已移除，人审命令只记录真实确认。
 
-本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `94cfc6e`（2026-12-15），并摘录同提交的 message-ui。新增已知工具直接调用、会话内保留 schema、只读视觉理解、素材任务返回对应切片、全量切片预览、音色样例、模板预览及对话媒体展示；保留两阶段建稿、发布文案与分发码等既有能力。业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。
+本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `f93d7b1`（2026-12-17），并摘录同提交的 message-ui。2026.12.17.1 同步素材候选先展示、用户选择后 approve／dismiss、入库后回查真实切片，以及整批异步轮询规则。生成 success 且 approval_status=pending 只表示候选可预览，取得真实 segment_id 才报告切片入库。用户只要素材时到切片交回为止，同一候选选择不因入库重问。
+
+已知工具直调、会话内保留 schema、只读视觉理解、资源预览、对话媒体展示、两阶段建稿、发布文案与分发码等既有能力继续适用。业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。
 
 2026.12.15.1 合并 [PR #6](https://github.com/1ce404/unilever-daily-batch/pull/6) 的清扬制作约定与每日 DAM 交付，并同步上述工具更新。首次入库确认归档位置，复用或创建交付日的 `MMDD-成片交付` 目录。同步后一次核对实际入库与排期，再交回每日目录分享文本。清扬既定链接设置为互联网用户无需登录即可下载，永久有效，交付前回查实际设置。

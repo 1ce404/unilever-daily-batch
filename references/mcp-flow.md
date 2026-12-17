@@ -27,7 +27,7 @@
 
 ## demo：只交本次混剪列表 ⏸
 
-前置是对应脚本文案与配置分别已获放行、需要的新素材已获人审，并获准做 demo。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
+前置是对应脚本文案与配置分别已获放行、需要的新素材已获人审且实际入库，并获准做 demo。Clipo AI 候选先按 [AIGC 流程](aigc-production.md) 选择、approve，再查到真实 segment_id；待选视频不算可用素材。同一候选的选择确认可沿用为对应切片的人审，不因入库重问。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
 
 1. `generate_video_cuts(script_id, quantity=1)`，配置含水印均取脚本自身 `config`，保存 `job_id`。
 2. 用 `get_video_cut_generation(job_id)` 查询到终态；分页 `list_video_cut_generation_cuts(job_id,skip,limit)` 回查实际落库 `cut_id`。需要正文用 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴才加 `with_draft=true`。
@@ -73,4 +73,4 @@
 
 保留 brief → 产品／脚本版本 → 生成任务／cut → 渲染任务／分享的对应关系。缺 id 时 `list_video_cut_generations(product_id,script_id)` 定位本批，再分页读任务混剪；范围不清就问范围，不猜 id、不从头生产。
 
-进度查询只读：混剪阶段报已生成、目标、demo 待确认／已确认、在途与缺口；交付阶段再报渲染、平台审核、分享、下载。每次异步查询间隔 5 秒，无变化逐步延至 30 秒；不在一段执行脚本里循环阻塞。没有后台任务凭据，不声称正在后台持续处理。
+进度查询只读：素材阶段分候选生成、待用户选择与入库状态，混剪阶段报已生成、目标、demo 待确认／已确认、在途与缺口；交付阶段再报渲染、平台审核、分享、下载。异步生产按 [轮询规则](platform.md#异步轮询) 查齐本轮所有 id，单纯问进度只查状态，不因此启动生产或做候选入库决定。没有后台任务凭据，不声称正在后台持续处理。

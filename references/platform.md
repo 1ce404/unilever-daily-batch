@@ -1,6 +1,6 @@
 # 平台字段与工具摘要
 
-同步来源：[video-remix main](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix)，基线提交 `94cfc6e2b02317e76e6306a0c787b5723bcc3723`（2026-12-15）。本页摘录当前字段、两阶段建稿与工具使用方法；不复制本地 QC 规则、自检表或额外 brief 规划。业务流程见 [mcp-flow.md](mcp-flow.md)。具体 schema、可用性与服务端错误以本轮环境为准。
+同步来源：[video-remix main](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix)，基线提交 `f93d7b1c0551e0a92270af6dc1a53f83a67f7720`（2026-12-17）。本页摘录当前字段、两阶段建稿与工具使用方法；不复制本地 QC 规则、自检表或额外 brief 规划。业务流程见 [mcp-flow.md](mcp-flow.md)。具体 schema、可用性与服务端错误以本轮环境为准。
 
 ## 工具加载
 
@@ -118,7 +118,9 @@ create／update 共用顶层 `title / product_id / video / config / vo_rewrite_p
 | 单条 | get_video_cut(cut_id,with_draft) | voiceover_rewrite／tts_speaker_id／review／composition；需要全时间轴才取 draft |
 | 渲染 | render_video_cuts(cut_ids,codec,quality,idempotency_key) → get_render_jobs(job_ids) | jobs 与 failed 分开处理；duration_seconds 是画布总时长，cut 已删时可为 null |
 | 平台审核 | review_video_cuts(cut_ids) → 任务列表或单条 review | 只收已导出；审核 success 且 pass 才计可交付 |
-| AI 素材 | generate_video_material → get_material_generations(job_ids) | 单条也传数组；成功已完成一次理解，直接取 segment_id／segment 对应切片 |
+| AI 素材候选 | generate_video_material → get_material_generations(job_ids) | 单条也传数组；success + approval_status=pending 仅可预览，未入库 |
+| 候选入库／放弃 | decide_material_generations(job_ids,decision) → get_material_generations(job_ids) | 用户选中才 approve，其余按明确选择 dismiss；success + segment_id 非空才算入库 |
+| 素材任务历史 | list_material_generations(product_id?,status?,skip,limit) | total + items，含 id／product_id／status／approval_status／object_url／created_at |
 | 分享发布文案 | manage_share_publish_copy 的 read／generate／status／save | 异步生成草稿与保存分开；save 带最新 revision |
 | 抖音分发码 | manage_share_distribution 的 preview／create／status | 同一 options 与 source_fingerprint；就绪才给 claim_url |
 
@@ -129,6 +131,16 @@ create／update 共用顶层 `title / product_id / video / config / vo_rewrite_p
 分享标题／视频名前缀各≤100字、单条视频名称≤120字；分组名≤100字，share 的 cut_ids／分组 video_share_ids 每份≤200。业务分包仍按已确认 brief，不因 API 上限擅改数量。成片是对象存储的现签媒体，没有 artifactId，不把 download_url 当飞书附件 id。
 
 发布文案与分发码的完整入参、幂等键、用户确认与恢复见 [delivery.md](delivery.md)，不把渲染的幂等规则套到这两个工具。
+
+`get_material_generations` 按 job id 回 items／missing，每项除生成 status 外还含 approval_status、object_url 与可空的 segment_id／segment；生成成功不等于已入库。`decide_material_generations` 只收真实 job_ids 和 decision（approve／dismiss），返回 items 的 id／status／approval_status；确认后继续回查所选项的切片映射，不能把待选项当历史映射缺失来猜 id。具体流程见 [AIGC 素材](aigc-production.md)。
+
+## 异步轮询
+
+- 提交返回 pending／queued 只表示受理。记住本轮全部 id，用上表对应查询工具跟到本阶段终态；没有通用 get_job，不用生成调用充当查询。
+- 首次等5秒再查；状态无变化时按8／16／30秒延长，单次等待封顶30秒。GEA 用 `sleep({ms:5000})`，其他环境用实际等待能力；不在一段执行脚本里循环阻塞。
+- 等待返回 aborted=true 或用户打断时停止轮询，交回已知状态；未中断则等待后必须查询，不能用等待结果代替任务结果，也不以 sleep 作为本轮最后一步。
+- 整批按 id 对齐 items／missing，每个已受理任务都查到 success／failed 才报告生成结束；渲染 canceled 单独记录。缺失 id 或未到终态的项明确报最后查询状态，不算完成、不重提交。素材另分「候选可预览」与「用户选中后入库完成」，后者还要核 segment_id。
+- 一次只等当前阶段，等待期间不启动其他生产阶段，不跳过确认。list／get 同步返回，本身无需先等；任务持续无进展时核实际状态与错误并报告，不猜完成时间或承诺后台继续。
 
 ## 页面与地址
 

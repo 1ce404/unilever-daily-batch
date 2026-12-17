@@ -4,7 +4,7 @@
 
 当前音色只按人设描述 `search_tts_voices`，已有试听优先用 sample_url，指定文字试听用 `generate_speech`；音色浏览、旧试听名、贴图描述搜索、模型目录、补切片封面工具已撤下，不在必读／加载清单中保留。贴图用分类或名称关键词，模型读 [AIGC 档位](aigc-production.md#模型档位)，补封面去后台。
 
-当前可预览未上架／reject 切片：`list_product_segments(with_urls=true)`。特效模板已有 preview_url／preview_content_type 读口，组件 code 仍不可读。素材生成直接读任务行的 segment_id／segment，不再常规靠时间猜对应切片；详见 [platform.md](platform.md) 与 [AIGC](aigc-production.md)。
+当前可预览未上架／reject 切片：`list_product_segments(with_urls=true)`。特效模板已有 preview_url／preview_content_type 读口，组件 code 仍不可读。素材生成先回可预览候选，用户选择后已有 `decide_material_generations(approve/dismiss)` 确认入库或放弃；批准后继续回查 segment_id／segment，success 本身不能证明入库，不按时间猜待选任务对应切片。详见 [platform.md](platform.md) 与 [AIGC](aigc-production.md)。
 
 公开图片／视频的只读理解已有 `understand_visual`，只返回文字，不改库存或审核。它与覆盖切片元数据的 `understand_segments` 分开使用，也不增加出片 QC；对话媒体展示见 [presentation.md](presentation.md)。
 
