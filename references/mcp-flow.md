@@ -16,10 +16,10 @@
 ## 配置规格与资源：文案确认后再做 ⏸
 
 1. 文案与画面条件获用户放行后，重读当前脚本及本轮 `video_script_create`；本地可用 `review_doc.py gate --stage config --brief <id>` 核记录。
-2. 按当前口径与明确要求配 `video`、封面、字幕开关／样式、BGM、TTS、贴图、水印、发布文案，以及分段 `sticker / sound_effects / remotion_effects / tts / split_screen / show_subtitle`；花字 `remotion_effects.props.play_mode` 支持 segment／once，按需求选择并保留，字段含义见 [platform.md](platform.md#花字播放与模板字段)。资源全部取真实返回；分类／文件夹随机只读 catalogs／folders，到此即停，只有点名 id 或需要模板规格才翻条目。音色只用 `search_tts_voices`，详见 [platform.md](platform.md#资源与试听)。
-3. `update_video_script(script_id,title,product_id,video,config,segments,vo_rewrite_prompt)` 是整份替换：六字段中原有值带全，未填写的 `vo_rewrite_prompt` 不自行编写。每段 `visual` 的 `mode / props / arrangement_mode` 与既有分段设置原样保留，只改本次要求的字段；旧 `effect` 也不能因整体回写被意外清掉。遗漏产品 id 报 422，遗漏其他配置可能恢复缺省。
+2. 按产品口径配置规格、封面、字幕、音色、BGM、贴图、水印及发布文案。用产品的工作空间筛选[可见资源](platform.md#资源与试听)，随机选分类时读到分类名或文件夹 id 即可。分段音效、花字、分屏、[无口播时长与转场](platform.md#时长与转场)按已确认需求设置。
+3. `update_video_script` 整份替换。以最新 `get_video_script` 返回为底，保留所有既有字段，只改指定部分。尤其要保留各段完整的 `visual`、`duration_seconds`、`transition` 和旧版效果。见[脚本字段](platform.md#脚本字段先文案后配置)。
 4. 回读确认本次字段真实保存、既有字段没被写丢；配置发现文案也需修改则先交该脚本文案确认。`get_video_script_visual_counts` 重读后只列真实缺料，不自动补料或降条件。写入丢键应修正，不能把写入失败称为已配置。
-5. 给脚本页与简明配置摘要，点明分段音效／贴图／花字／分屏等落在哪些段；水印、音色或资源缺口等待定项一并交回，**停下等配置放行**。不以“已经核过”代替用户确认，也不增加本地 QC 标准或机器通过结论。
+5. 给脚本页与简明配置摘要，点明无口播时长、首镜和段内转场、音效、贴图、[花字播放方式](platform.md#花字播放与模板字段)和分屏分别用在哪些段；水印、音色或资源缺口等待定项一并交回，**停下等配置放行**。不以“已经核过”代替用户确认，也不增加本地 QC 标准或机器通过结论。
 
 配置确认是在脚本人审后，不能后移到 demo，也不扩展 brief。纯配置改动只重交配置；文案与画面条件改动重交该份脚本，再核相关配置。已有明确覆盖当前对象与版本的授权不重复询问。
 
@@ -30,7 +30,7 @@
 前置是对应脚本文案与配置分别已获放行、需要的新素材已获人审且实际入库，并获准做 demo。Clipo AI 候选先按 [AIGC 流程](aigc-production.md) 选择、approve，再查到真实 segment_id；待选视频不算可用素材。同一候选的选择确认可沿用为对应切片的人审，不因入库重问。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
 
 1. `generate_video_cuts(script_id, quantity=1)`，配置含水印均取脚本自身 `config`，保存 `job_id`。
-2. 用 `get_video_cut_generation(job_id)` 查询到终态；分页 `list_video_cut_generation_cuts(job_id,skip,limit)` 回查实际落库 `cut_id`。需要正文用 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴才加 `with_draft=true`。
+2. 用 `get_video_cut_generation(job_id)` 查到终态，再分页读 `list_video_cut_generation_cuts(job_id,skip,limit)`。若第 1 条组装失败，按下节[原序号补做](#补齐本批混剪)，实际拿到 demo 的 `cut_id` 后再交回。正文取 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴时才加 `with_draft=true`。
 3. 给本次任务的混剪列表：`https://clipo-remix.tezign.com/dashboard/products/materials/cut-generations/{job_id}?product={product_id}`，标 brief、1／目标条数与「待你确认」，停下等待用户在平台预览后回对话确认。
 
 支持 GEA `clipo-ui` 时可按 [presentation.md](presentation.md) 嵌入本次任务页，仍保留文字与页面链接。未渲染 demo 没有成片地址，不为展示播放器启动渲染。
@@ -43,14 +43,16 @@
 
 ## 补齐本批混剪
 
-用户通过 demo 并授权继续本批后：
+demo 通过并获准量产后，逐份 brief 核对脚本版本、任务与目标。**先补做失败序号，再按剩余缺口追加。** 单条 demo 失败也用原任务补做，只处理这一条。
 
-- 缺口 = 各 brief 目标 − **当前脚本版本、本批有效落库且去重的 `cut_id` 数**，包括保留的 demo。不要按审核通过数计算混剪缺口；不要累计旧批次、已删除、排除或旧版结果。
-- 复用对应且已落定的任务：`continue_video_cut_generation(job_id,quantity=本轮追加数)`；参数是追加条数，不是目标总数。已删除的任务不能续产，须用 `generate_video_cuts` 新建。先核脚本版本，改稿后的旧 cut 不混入新版目标。
-- 生成一轮全有全无、共享 600 秒预算；**每轮最多 10 条**，任务轮次与默认 10／AHC 15 条 brief 拆分无关。AHC 15 条保留 1 条 demo，先补 10 再补 4。
-- 每轮用生成状态和任务混剪列表回读实际结果，轮次落定才补下一轮。在途不重提，缺几条补几条。
+1. 用 `get_video_cut_generation` 的 `generated_count / quantity` **查看进度**。任务即使是 `failed`，已成功的混剪仍可用。`cut_ids` 可能保留已删记录，按任务混剪列表分页去重，只计本批当前版本仍有效的 cut，含保留的 demo。
+2. 任务落定后**按原序号补做**。逐条读 `issues[].position / code / message`。排除原因后，用 `continue_video_cut_generation(job_id, retry_positions=[...])` 只补本次范围内的失败序号，序号从 1 起。成功后插回原位，累计目标不变。`[]` 会补全部失败项，没有待补项时跳过调用。同因反复失败按[返工流程](rework.md#交付数量与进度)处理。
+3. 重新查任务和列表，**按剩余缺口追加**。已无待补序号且仍不足目标时才用 `continue_video_cut_generation(job_id, quantity=本轮追加数)`。追加会增加累计目标，无法修复旧序号。每次只传一种参数，两个都省略会默认追加 1 条。
+4. 每轮查到终态再**核对版本与结果**，重算缺口。补做按当前脚本重新组装，脚本版本已变或原任务已删时，按[返工流程](rework.md)处理，避免把两版混入同批。原任务在途、结果不明或已达目标时不追加。
 
-**本次确认交付范围内所有 brief 都达到自己的混剪目标、生成任务均已落定、所需 demo 人审通过或被明确跳过，才进入下节。** 不能第一份 brief 齐就先渲染；用户明确分批交付或仅做混剪时按点名范围执行。
+例如目标 10 条，任务目标也为 10，已落库 8 条，第 3、7 条失败。只传 `retry_positions=[3,7]`，成功后总数仍为 10。若只做过 1 条成功的 demo，则追加 9 条。AHC 目标 15 条保留 1 条 demo，可先追加 10 条，齐后再加 4 条。[平台上限](platform.md#任务批次与状态)不改变业务拆分。
+
+**本次确认范围内所有 brief 达到各自目标、任务均已落定、所需 demo 通过或被明确跳过后，才统一交付。** 用户明确分批交付或仅做混剪时按点名范围执行。
 
 ## 整批齐备后统一交付
 
@@ -59,8 +61,8 @@
 1. 按 brief／脚本／任务定本批目标清单，复用当前草稿已成功的导出；其余 `render_video_cuts(cut_ids,idempotency_key=本批本版稳定键)` → `get_render_jobs(job_ids)` 整批读到终态。每批 id 不超过 100。
 2. 只将已渲染成功的成片 `review_video_cuts(cut_ids)`，用任务列表的 `ai_review_status / ai_review_result / ai_review_reason` 或 `get_video_cut().review` 读取结论。排队不算 pass；标准、原因与判定以平台为准。
 3. **此时才按当前版本平台 pass 数计算交付缺口**。渲染失败只处理失败项；审核调用失败无判定，可按原任务状态恢复；reject 按平台原因处理。只修复／补位受影响项，新增项再渲染审核，不重做整批、不自动重走 demo。重复同因失败两次或补量后 pass 仍不增长就停下报告，变更共享口径或扩大预算须有相应授权。
-4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份）。清扬如按排期一行制作多稿，按已确认的归档范围合并交付，保留各方向的原文件名和序号。分享名用 `common.delivery_name` 或品牌 `delivery_naming`，不因 API 每轮 10 条重拆业务 brief。
-5. 单稿 `create_video_share` 带真实 `product_id / script_id`。同一产品的多稿合并交付用该产品的 `product_id` 和核准的 `cut_ids`，回读实际清单。清扬每日从各产品的「视频交付」处理这些分享。交付另有分组分享需求时，先用 `list_video_share_groups` 回查，缺少才用 `create_video_share_group`。更新分组成员前先读全量，保留本次范围外成员。
+4. 各 brief 达可交付目标后建分享，只纳入当前版本平台 pass 成片。默认每个 brief 一份（通常 10 条，AHC 15 条，余量单份）。清扬如按排期一行制作多稿，按已确认的归档范围合并交付，保留各方向的原文件名和序号。分享名用 `common.delivery_name` 或品牌 `delivery_naming`。
+5. 单稿 `create_video_share` 带真实 `product_id / script_id`。同一产品的多稿合并交付用该产品的 `product_id` 和核准的 `cut_ids`，回读实际清单。清扬每日从各产品的「视频交付」处理这些分享。需要分组时，按[分享与分组](delivery.md#分享与分组)在对应工作空间查找或创建。
 6. `get_video_share` 核视频清单与条数。另有分组分享时，用 `get_video_share_group` 核成员。从 Remix 回读实际 `share_url`；清扬每日交回下文 DAM 日期目录链接。用户要求本地文件且环境可下载时，从当前分享／渲染结果取现签地址，下载到约定目录（默认 `本地交付/YYYYMMDD-品牌/`），核文件数；无本地能力就交真实链接与状态，不声称已存到用户电脑。
 
 回复按 brief 给「混剪完成／目标、可交付／目标」、阻塞原因、分享链接；已分享与已下载分开报。部分交付明确范围。用户要发布标题／话题或抖音分发码时，再按 [delivery.md](delivery.md) 读取或生成；文案草稿生成成功不等于已保存，分发批次已创建不等于码已就绪。普通分享不自动触发这两条支线。
@@ -71,6 +73,6 @@
 
 ## 恢复与进度
 
-保留 brief → 产品／脚本版本 → 生成任务／cut → 渲染任务／分享的对应关系。缺 id 时 `list_video_cut_generations(product_id,script_id)` 定位本批，再分页读任务混剪；范围不清就问范围，不猜 id、不从头生产。
+保留 brief → 产品／脚本版本 → 生成任务／cut → 渲染任务／分享的对应关系。缺 id 时用 `list_video_cut_generations` 按脚本或产品定位本批，两者都给时脚本优先，再分页读任务混剪；范围不清就问范围，不猜 id、不从头生产。
 
-进度查询只读：素材阶段分候选生成、待用户选择与入库状态，混剪阶段报已生成、目标、demo 待确认／已确认、在途与缺口；交付阶段再报渲染、平台审核、分享、下载。异步生产按 [轮询规则](platform.md#异步轮询) 查齐本轮所有 id，单纯问进度只查状态，不因此启动生产或做候选入库决定。没有后台任务凭据，不声称正在后台持续处理。
+进度查询只读：素材阶段分候选生成、待用户选择与入库状态，混剪阶段报实际已生成／目标、demo 确认状态、在途、失败序号与剩余缺口；交付阶段再报渲染、平台审核、分享、下载。异步生产按 [轮询规则](platform.md#异步轮询) 查齐本轮所有 id，单纯问进度只查状态，不因此启动生产或做候选入库决定。没有后台任务凭据，不声称正在后台持续处理。

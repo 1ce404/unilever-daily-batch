@@ -6,33 +6,37 @@
 
 ## 分享与分组
 
-- `create_video_share` 只收已经导出的成片，本业务只点名当前版本平台审核 pass 的 cut。`product_id / script_id` 标记归属；跨多脚本只给产品归属。用户已授权本批交付时继续执行，不逐动作重复问。
-- 默认每 brief 一份分享，保持 10／AHC 15 条与余量规则，不按 API 上限重拆 brief。使用品牌当天的分组时先查后复用。分组清单更新先读现状，再整份回写，保留本次范围外成员。
-- 清扬常规交付从对应产品的「视频交付」选取实际分享，同步到当天 DAM 目录并交回该目录链接。另有分组分享需求时处理分组。多稿归并与归档按 [清扬每日 DAM 入库与分享](dam-delivery.md#清扬每日-dam-入库与分享)。
-- 分享 `cut_ids` 与分组 `video_share_ids` 每份按≤200；标题、视频名前缀和分组名≤100字，单条视频名称≤120字。名称放不下时说明受限字段，不能擅改已确认产品、分类或命名内容。
-- `get_video_share` 回读 videos 的实际 cut_id、条数与 share_url；videos[] 还含 name／duration_seconds／现签 video_url／可空 cover_url，可按 [presentation.md](presentation.md) 展示。分组用 `get_video_share_group` 核成员。改分享清单是整份替换，不能用空清单清空；只改单条名称用 `rename_share_video`。
-- share_url 是长期页面，视频／下载地址是现签媒体；分享页没有人审按钮。完成后贴当前真实链接，并区分已分享、已下载、文案已保存和分发码已就绪。
+默认每份 brief 一个分享，数量按已确认的 10 条、AHC 15 条及余量规则执行。用户已授权本批交付时直接办理。清扬每日从对应产品的「视频交付」选取实际分享，按[清扬每日 DAM 入库与分享](dam-delivery.md#清扬每日-dam-入库与分享)归档并交回日期目录链接。
+
+| 操作 | 单份分享 | 分享分组 |
+|---|---|---|
+| 查找 | `list_video_shares(product_id?,skip,limit)`，不传 script_id 筛选 | `list_video_share_groups(name?,workspace_id?,skip,limit)`，优先复用同空间、同品牌、同日期的组 |
+| 新建 | `create_video_share` 带 title、已导出且本版审核 pass 的 cut_ids 和 product_id。单稿另带 script_id | `create_video_share_group(name,workspace_id,video_share_ids?)`，必填产品所属的非空工作空间 id |
+| 改清单 | `update_video_share` 的 cut_ids 为 1～1000 条，新建同限，不能传空数组清空 | `update_video_share_group` 的 video_share_ids 最多 200 份，不能重复 |
+| 回读 | `get_video_share` 核 cut_id、条数与 share_url。videos 另含 name、duration_seconds、video_url 和可空的 cover_url | `get_video_share_group` 核 workspace_id、成员与 share_url。列表、新建和更新结果也含 workspace_id |
+
+两种清单都是整份替换，先读后改，保留本次范围外的成员。标题、视频名前缀和分组名各限 100 字。未给前缀时沿用标题，加序号后单条名称限 120 字。只改单条名称用 `rename_share_video`。名称放不下时说明受限字段，不擅改已确认的命名。
+
+交回长期 share_url，分享页没有人审按钮。现签视频与封面按[媒体展示](presentation.md)使用。已分享、已下载、文案已保存和分发码已就绪分别说明。
 
 ## 分享层发布文案
 
-使用 `manage_share_publish_copy`，固定链路 **read → generate → status → save**；用户已给具体文案时可 read 后直接 save，不额外调用 AI 生成。
+只查单条已有文案，用 `get_video_cut` 或 `list_video_cut_generation_cuts`。`publish_copy` 为空表示没有文案，有值时含 body、tags、source、可选 generation_id、source_fingerprint 和 updated_at。要读分享配置、核版本或修改文案，用 `manage_share_publish_copy`。下列操作均传 share_id 和 action。
 
-| action | 必要入参 | 实际作用 |
-|---|---|---|
-| read | share_id | 读 revision、config、逐条 publish_copy／needs_review 与 latest_generation_id |
-| generate | share_id、idempotency_key，可给 cut_ids／overwrite／config | 提交异步草稿任务，尚未保存到对外分享 |
-| status | share_id、generation_id | 回查该次草稿进度与逐条文案 |
-| save | share_id、changes | 以最新 revision 保存指定范围的最终文案 |
+先用 `action=read` 取 revision、config、latest_generation_id 和每条的 cut_id、publish_copy、needs_review、current_fingerprint。按用户授权的范围选择下一步。
 
-1. 先 read 看现状与缺口，保留原内容、revision 和用户点名范围。`publish_copy=null` 才表示没有文案；needs_review 如实保留，不自行解释成已确认。
-2. 要生成草稿时，给 `idempotency_key`：1～128 位 `[A-Za-z0-9_-]`，不是渲染工具的 8～64 字符规则。同一计划的响应不明或重试沿用原 key，先回查已有 generation，不换 key 重复提交。
-3. config 按“本次入参 → 分享配置 → 来源脚本配置”取值，至少 topic 与 language；tag_count 为0～20，fixed_tags≤20、optional_tags≤100。只补缺文案默认 `overwrite=false`；要覆盖已有内容或点名 cut_ids 时，必须有该范围的明确授权。
-4. 记录 generate 实际返回的 `latest_generation_id` 或生成任务 id，再用 status 查询；不凭分享 id 推造任务 id。取不到 id 就回读已有对象、说明缺口，不重放生成来找结果。
-5. 生成成功只得到草稿。交回拟保存的 body／tags、对应 cut 和覆盖范围；已有同一内容／范围的保存授权可沿用，否则取得确认后才 save。不给“已生成”冒充“已保存”。
-6. save 的结构为 `changes={expected_revision, config?, items:[{cut_id,publish_copy:{body,tags,generation_id?}}]}`。body≤2000字、tags≤20条；AI 来源的条目保留 generation_id。expected_revision 取最近一次 read／save 返回值，不猜数字或自行加一。
-7. revision 过期先重读、对照并发修改，只重新提交本次已授权的变更；不拿旧整批清单覆盖别人刚保存的文案。save 后再 read 核真实结果，贴原分享页，无需重建分享。
+| 用户要做什么 | 如何处理 |
+|---|---|
+| 只补空缺 | `generate` 默认 overwrite=false。未点名 cut_ids 且已有全部文案时返回 `already_complete`，没有新任务，直接结束，无需轮询或保存 |
+| 重写指定条目 | 给本分享内的 cut_ids（最多 1000 条）。只有确认整批覆盖时才用 overwrite=true |
+| 已提供最终文案 | 跳过生成，直接准备 save |
+| 成片变动后沿用原文 | needs_review=true 时先确认沿用。保持 body、tags 原样，在同一条目内把 current_fingerprint 传给与 publish_copy 同级的 `confirm_fingerprint`。改写文案时省略该字段 |
 
-脚本 `config.publish_copy` 控制之后新成片自动生成文案；分享层工具用于读取、补写或重生成已分享视频的文案，不改脚本、共享提示词或成片。`publish_copy_generate` 提示词依然没有读口，不能与分享上实际文案的 read 混淆。
+需要草稿时，用 `action=generate` 并传入 1～128 位 `[A-Za-z0-9_-]` 的 idempotency_key。同计划重试复用原键，响应不明先回查。配置依次取本次入参、分享配置、来源脚本配置，至少含 topic 和 language。tag_count 为 0～20，fixed_tags 最多 20 个，optional_tags 最多 100 个。取本次返回的 `latest_generation_id` 作为 `generation_id` 查 `action=status`，缺任务 id 时先重读，不能借用旧任务。成功得到的是草稿，交回对应视频、正文、标签和覆盖范围。
+
+保存已确认的内容时，用 `action=save` 并传入 `changes={expected_revision,config?,items:[{cut_id,publish_copy:{body,tags,generation_id?},confirm_fingerprint?}]}`。同一范围和内容已有保存授权可沿用。items 最多 1000 条，body 最多 2000 字，tags 最多 20 个，AI 草稿保留来源 generation_id。expected_revision 用最近一次 read 或 save 的实际值。版本冲突、指纹过期或确认沿用时改了原文都可能返回 409，重读后只处理仍获授权的变更。保存后再 read 核结果，沿用原分享页。
+
+脚本 `config.publish_copy` 控制之后新成片的文案。分享层保存不改脚本、共享提示词或成片。`publish_copy_generate` 提示词没有读口。
 
 ## 抖音分发码
 
@@ -46,17 +50,16 @@
 | create | share_id、同一 options、source_fingerprint、idempotency_key | 创建分发批次，返回 batch_id |
 | status | share_id、batch_id | 回查入库／建码结果，就绪后读取 claim_url |
 
-options 使用本轮工具契约：
+按实际约定填写 options。只有自定义分配（split_custom）才带 counts，最多 20 个正整数。
 
 ```yaml
 platform: douyin                 # 当前只支持抖音
-code_count: 3                    # 1～20，实际值按用户已确认计划
+code_count: 1                    # 默认 1，范围 1～20
 allocation: copy_all             # copy_all / split_equal / split_custom
-counts: []                       # 仅 split_custom 提供，每条≥1，最多20个
 name_prefix: <确认的名称前缀>     # 必填，≤75字
 starts_on: <开始日期>            # 必填，取用户约定，不猜日期
 expires_on: <到期日期或null>     # 必须显式提供，null也需有依据
-per_person_limit: 1              # 1～10000，按本次约定
+per_person_limit: 1              # 默认 1，可给 1～10000 或 null
 ```
 
 - preview 先展示平台、码数、分配方式、日期、每人份数、文案与 DAM 归档位置。未明确的参数只追问缺失项，示例默认值不等于用户授权。

@@ -1,5 +1,5 @@
 # [INPUT]: 品牌／产品定位、飞书原文、人审原话与当前任务内容。
-# [OUTPUT]: 配置与表格读取、文案／配置／demo 分域指纹、人审有效性和交付命名；不做内容 QC。
+# [OUTPUT]: 文案、画面、时长与转场的分阶段确认记录，配置与表格读取，交付命名。
 # [POS]: 本地辅助共享模块，平台操作只用 MCP。
 """Shared helpers: config loading, Feishu fetch via lark-cli, HTML-ish table parsing, clause splitting."""
 import html
@@ -84,10 +84,22 @@ def seg_alts(seg):
     return [a] if isinstance(a, str) else [x for x in a if x]
 
 
+def segment_type(segment):
+    """Accept native script rows and the legacy silent opening."""
+    return segment.get("type") or ("original" if segment.get("silent") else "dubbing")
+
+
+def seg_text(segment):
+    return segment.get("text", segment.get("content")) or ""
+
+
+def segment_visual(segment):
+    visual = segment.get("visual")
+    return visual if isinstance(visual, dict) else {}
+
+
 def voiced(segs):
-    """The spoken segments. A `silent` segment (user 11-11: open on a pinned 爆款 clip with its own sound, no
-    voiceover) has no copy; every copy check and the platform's voiceover rewrite skip it."""
-    return [s for s in segs or [] if not s.get("silent")]
+    return [s for s in segs or [] if segment_type(s) == "dubbing"]
 
 
 def _fingerprint(body):
@@ -103,11 +115,14 @@ def copy_hash(brief):
     body["segments"] = []
     for segment in brief.get("segments") or []:
         item = {key: segment[key] for key in fields if key in segment}
-        item["content"] = segment.get("text", segment.get("content")) or ""
-        item["type"] = segment.get("type") or ("original" if segment.get("silent") else "dubbing")
+        item["content"] = seg_text(segment)
+        item["type"] = segment_type(segment)
         item["ai_rewrite"] = segment.get("ai_rewrite", True)
         if isinstance(item.get("visual"), dict):
-            item["visual"] = {**item["visual"], "arrangement_mode": item["visual"].get("arrangement_mode", "random_interval")}
+            # Transitions live inside visual but are configured after copy approval.
+            visual = {k: v for k, v in item["visual"].items() if k not in ("shot_transitions", "shot_transition")}
+            visual.setdefault("arrangement_mode", "random_interval")
+            item["visual"] = visual
         body["segments"].append(item)
     return _fingerprint(body)
 
@@ -119,6 +134,15 @@ def configuration_hash(brief):
     for segment in brief.get("segments") or []:
         item = {key: segment.get(key) for key in fields}
         item.update(id=segment.get("id"), show_subtitle=segment.get("show_subtitle", True))
+        if segment_type(segment) == "original" and segment.get("duration_seconds") is not None:
+            item["duration_seconds"] = segment["duration_seconds"]
+        # An explicit empty list requests a hard cut even when a legacy value is present.
+        visual = segment_visual(segment)
+        transitions = visual.get("shot_transitions")
+        if transitions is None and visual.get("shot_transition"):
+            transitions = [visual["shot_transition"]]
+        if transitions:
+            item["shot_transitions"] = transitions
         settings.append(item)
     return _fingerprint({"copy_hash": copy_hash(brief), "video": brief.get("video"),
                          "config": brief.get("config"), "vo_rewrite_prompt": brief.get("vo_rewrite_prompt") or "",
@@ -292,7 +316,8 @@ def delivery_name(cfg, brief, briefs):
     tags = direction_tags(cfg, brief)
     camp = cfg.get("campaign")
     in_camp = camp and brief.get("date", "") <= camp["until"]
-    clause = re.split(r"[，,。！？!?；;、]", ((voiced(brief.get("segments")) or [{}])[0]).get("text", ""))[0]
+    opening = (voiced(brief.get("segments")) or [{}])[0]
+    clause = re.split(r"[，,。！？!?；;、]", seg_text(opening))[0]
     first = brief.get("delivery_keyword") or re.sub(r"[^一-鿿A-Za-z0-9]", "", clause)[:5]
     direction = (brief.get("direction") or "").translate(str.maketrans({"（": "(", "）": ")", "｜": "|", "/": "|"}))
     direction_core = brief.get("direction_core")

@@ -12,8 +12,8 @@
 4. `generate_video_material(product_id,prompt,references,quantity,duration,ratio,resolution,generate_audio,model)`，quantity 1～5；有口播覆盖素材原声时 `generate_audio=false`，无口播且要原声时 true。按已确认数量分批，不自动多生。
 5. 保存本轮全部 `job_ids`，按 [异步轮询](platform.md#异步轮询) 用 `get_material_generations(job_ids)` 查到每个任务生成终态，对齐 `items / missing`，失败项逐条报 error，在途不重复提交。每行含 id／status／approval_status／error／product_id／object_url，以及可空的 `segment_id / segment`。**success 且 approval_status=pending 只表示候选视频可预览，尚未入库**；不能因此说已进切片列表，也不能用历史切片列表猜对应 id。
 6. 查齐本轮后，把所有成功的待选候选按 1、2、3 编号，保存序号与真实 job_id 的对应，按 [presentation.md](presentation.md) 展示 object_url，并附用途与各候选实际状态，请用户选择保留哪些。此时 segment_id、标签或平台审核未返回就不编写。生成授权不自动等于候选通过；已有同对象同版本的明确选择可沿用，不重复问。
-7. 用户明确选择后，对保留项 `decide_material_generations(job_ids=[选中的真实任务id],decision="approve")`；在本轮完整选择范围内，其余待选项用 decision="dismiss" 放弃。只处理已生成、待确认的候选；选择范围不清时不擅自弃用。返回 items 含 id／status／approval_status，提交成功不等于切片已落地。结果不明先查询原任务，已确认或放弃的不重复决定。
-8. 对保留项继续 `get_material_generations`，直到 **status=success 且 segment_id 非空** 才报告入库完成。此时已转存、登记并完成一次理解，无需再全量 `understand_segments`，只有实际理解失败才补跑失败项。直接保存 job_id → segment_id／segment；segment 含 id／name／tags／review／review_reason／duration_ms／width／height／video_url／cover_url。历史已入库任务确无映射时，才用产品切片列表、生成时间、ai_generated 与时长核实，仍不能从任务 id 推造或按邻近项猜 id。已放弃、失败、待选或入库在途的候选不计入可用素材。
+7. 用户明确选择后，按决定分批调用 `decide_material_generations(job_ids,decision)`，每批最多 50 个真实任务 id。保留项用 approve，完整选择范围内其余待选项用 dismiss。只处理成功且待选的候选，不猜测未表态的范围。核对 items 的 id、status、approval_status，结果不明先查原任务，已决定的不重复提交。
+8. 对保留项继续 `get_material_generations`，直到 **status=success 且 segment_id 非空** 才报告入库完成。此时已转存、登记并完成一次理解，无需再全量 `understand_segments`，只有实际理解失败才补跑失败项。直接保存 job_id → segment_id／segment；segment 含 id／kind／name／tags／review／review_reason／duration_ms／width／height／video_url／cover_url。历史已入库任务确无映射时，才用产品切片列表、生成时间、ai_generated 与时长核实，仍不能从任务 id 推造或按邻近项猜 id。已放弃、失败、待选或入库在途的候选不计入可用素材。
 9. 核入库项的目标标签，必要时 `update_segments(...,tags=[目标标签],tag_mode="add",ai_generated=true)` 保留其他标签。业务标签用「AI-MMDD-素材方向」，产品标签面不存在时按已有授权补必要标签，不擅改共享产品口径。给切片列表与真实用途、标签、平台状态；本地仅在 brief 的 `new_aigc_tags / new_aigc_segment_ids` 记录本次选中且实际入库的范围。候选选择原话绑定到对应切片，可沿用记录素材人审，不因入库重问；未曾获人审的外部新增素材仍须确认。素材确认不替代配置或 demo 放行，现有素材不因为标签以 AI 开头就重做生成与人审。
 
 脚本水印用 `config.compliance_watermark`，默认遵循当前口径／用户要求，不用旧生成参数。用户点名仅生成素材时，完成候选交回、用户选择、入库回查与切片链接后结束，不接脚本、混剪或渲染。
@@ -35,13 +35,17 @@ references[] 是 `{url,kind}`，kind=image／video／audio，使用本次现签�
 
 ## 按需生图与参考图
 
-用户要封面、贴图或生成参考图时使用 `generate_image`，不把生成图当产品实拍或直接作为视频切片。按已明确的用途、数量与本轮契约调用；单次生图不改已有库存时可直接做，不另加确认停点。清扬已约定的静帧／动态人审仍分别保留；只要文案或混剪列表时不额外生图。
+只在用户需要封面、贴图或参考图时生图。单次生图不改库存时沿用用户的请求，清扬静帧与动态人审仍分别保留。生图没有单独的产品提示词类别，`material_generation` 用于视频素材。
 
-- prompt≤2000字；size 用宽x高，常用竖屏720x1280／1080x1920；output_format 为 png／jpeg，watermark 按当前明确要求。
-- 模型取工具实际枚举：默认 `doubao-seedream-5-5-261028`，需要更快时可选 `doubao-seedream-5-0-flash-260915`，不从 Agent 的对话模型名称推断生图或视频生成模型。
-- 生图 references 是本服务管理的**对象键数组**（≤10），可用已有 generate_image 返回的 images[].object_key；不是 https 地址，切片 cover_url 不能直接填。用户附件不自动变成受管对象键，缺可用入口就说明缺口，不猜键或伪称已上传。
-- 视频素材的 references 仍是 `{url,kind}`，与生图的对象键数组分开，不能互换。
-- 回读 id、images[].url／object_key／width／height；地址过期用 `get_image_generation(generation_id)` 取新地址，不把它当永久链接。图片是否可见按真实读取范围说明，不凭 prompt 反推生成结果。
-- 生图没有对应的产品提示词类别，不拿 material_generation 套它；视频素材仍在写 prompt 前读该类平台口径。
+1. 用 `generate_image` **提交任务**，返回 job_ids、pending、model 和 size。每次提交都会独立生成并计费，查进度只用查询工具。prompt 最多 2000 字，size 按宽x高填写，默认 720x1280，output_format 选 png 或 jpeg，watermark 按用户要求。默认模型 `doubao-seedream-5-5-261028`，快速档 `doubao-seedream-5-0-flash-260915`。
+2. **查图时**按[异步轮询](platform.md#异步轮询)查 `get_image_generations(job_ids)`，单张也传数组。按 id 核对 items 与 missing，逐项读 status、prompt、size 和 error。在途和失败时 images 为空，只有 success 且有图才交回 `images[].url` 和实际宽高。地址过期重查原 id，单条也可用 `get_image_generation(generation_id)`。
+3. **展示结果时**按[媒体展示](presentation.md)交图。GEA 需要看画面时用 `readImageByUrl`，单张最多 1 MiB，无法读取就说明，不凭提示词猜画面。图片不会自动加入产品库，用户要求入库时按[切片登记](platform.md#登记图片与视频切片)处理。
 
-给用户看图按 [presentation.md](presentation.md) 展示本轮 images[].url。用户要分析公开图片或视频时，用 [understand_visual](platform.md#切片预览与视觉理解) 只读理解；不为此改切片标签、重新送审核或新增自动质检。
+**生图和视频使用不同的参考图参数。** 生图 references 最多 10 个受管对象键，取自已有生图结果的 `images[].object_key`。附件、封面链接和 https 地址不能直接填，缺对象键时说明限制。视频素材的 references 仍用上节的 `{url,kind}`。
+
+| 失败阶段 | 处理 |
+|---|---|
+| 提交未受理 | `image_generation_not_configured` 查配置，`invalid_object_key` 核对象键，`invalid_arguments` 修参数 |
+| 任务失败 | `image_generation_rejected` 核提示词、尺寸、格式与审核原因。`image_generation_operation_failed` 为上游失败或等待超过 3 分钟，`image_generation_empty_result` 为未回图，`storage_*` 为转存失败。只报告对应任务的实际原因，不盲目重提 |
+
+只分析已有图片或视频时，按[视觉理解](platform.md#切片预览与视觉理解)只读处理，不改标签或审核。

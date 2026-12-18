@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # [INPUT]: brief、脚本内容、本次新增素材与用户原话；飞书评审原文按需读取。
-# [OUTPUT]: brief／脚本待审文档，文案、配置、素材与 demo 分阶段确认记录，不做内容 QC。
+# [OUTPUT]: brief／脚本待审文档，保留无口播段，分阶段记录文案、配置、素材与 demo 确认。
 # [POS]: 本地确认辅助，平台操作只走 MCP；无终端时可在对话记录同样信息。
 """Render the day's briefs for human review, and read reviewer edits back.
 
@@ -29,16 +29,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import seg_alts, brief_hash, copy_hash, day_briefs, lark_fetch, load_config, out_name, parse_table
-from common import voiced, approval_problem, aigc_problem, aigc_tags, demo_first, demo_problem, permits_preview
+from common import seg_text, segment_type, segment_visual
+from common import approval_problem, aigc_problem, aigc_tags, demo_first, demo_problem, permits_preview
 from common import delivery_name, group_name, video_title
 from common import configuration_hash, configuration_problem, demo_hash
 
 ROLE_CN = {"hook": "钩子", "pain": "痛点", "product": "产品", "selling": "卖点", "effect": "体感", "cta": "CTA"}
 HEAD = ["编号", "产品", "内容方向", "文案", "审核"]
-
-
-def seg_text(segment):
-    return segment.get("text", segment.get("content")) or ""
 
 
 def esc(s):
@@ -49,9 +46,14 @@ def copy_cell(b):
     lines = []
     for s in b["segments"]:
         tag = f"【S{s['id']} {s.get('title') or ROLE_CN.get(s.get('role'), s.get('role', ''))}】"
-        if s.get("silent"):  # user 11-11: opens on a pinned 爆款 clip with its own sound
-            f = s.get("footage") or {}
-            lines.append(f"{tag}（无口播，原片原声）{f.get('name') or f.get('query', '')}" + (f"｜原片里说：{f['says']}" if f.get("says") else ""))
+        if segment_type(s) == "original":
+            footage = s.get("footage") or {}
+            if isinstance(footage, str):
+                footage = {"name": footage}
+            label = "无口播，原片原声" if s.get("silent") and footage.get("kind") != "image" else "无口播"
+            name = footage.get("name") or footage.get("query", "")
+            quote = f"｜原片里说：{footage['says']}" if footage.get("says") else ""
+            lines.append(f"{tag}（{label}）{name}{quote}")
             continue
         lines.append(f"{tag}{seg_text(s)}")
         if seg_alts(s):
@@ -102,15 +104,17 @@ def render(cfg, run):
             md += [f"脚本页：{b['script_url']}", ""]
         md += ["| 段 | 文案 | 画面 | 画面数量 |", "|---|---|---|---|"]
         for segment in b.get("segments") or []:
-            visual = segment.get("visual") or {}
+            visual = segment_visual(segment)
             tags = (visual.get("props") or {}).get("tags") or segment.get("visual_tags") or []
             picture = "、".join(tags) or visual.get("mode") or "待指定"
-            if visual.get("arrangement_mode") == "full_sequence":
+            original = segment_type(segment) == "original"
+            if not original and visual.get("arrangement_mode") == "full_sequence":
                 picture += "（素材整段顺播）"
             count = segment.get("visual_count", "未查询")
             count = "数不出" if count is None else str(count)
             clean = lambda value: str(value).replace("|", "／").replace("\n", " ")
-            md.append("| " + " | ".join(clean(x) for x in (segment.get("id"), seg_text(segment) or "（无口播）", picture, count)) + " |")
+            copy = "（无口播）" if original else seg_text(segment) or "（待填写）"
+            md.append("| " + " | ".join(clean(x) for x in (segment.get("id"), copy, picture, count)) + " |")
         md.append("")
     xml = (f"<title>{esc(cfg['brand'])} {day} 脚本待审</title>"
            "<p>在文案中修改或在审核栏写通过／修改意见；确认只针对对应脚本，不代表 demo 已通过。</p>"
@@ -159,7 +163,7 @@ def sync(cfg, run, doc):
         merged = []
         for s in new:
             base = dict(old.get(s["id"], {"id": s["id"], "role": ""}))
-            if base.get("silent"):  # the silent 爆款 opening has no copy to edit; keep it as is
+            if segment_type(base) == "original":  # The review label is not spoken copy.
                 merged.append(base)
                 continue
             if seg_text(base) != s["text"]:
@@ -168,7 +172,12 @@ def sync(cfg, run, doc):
                               "product_key": b.get("product_key"),
                               "selling_point": b.get("selling_point"), "role": base.get("role"),
                               "before": seg_text(base), "after": s["text"]})
-            base.update(text=s["text"], title=s["title"] or base.get("title"))
+            # Keep the original field names so a later platform update uses the edited line.
+            if "content" in base:
+                base["content"] = s["text"]
+            if "text" in base or "content" not in base:
+                base["text"] = s["text"]
+            base["title"] = s["title"] or base.get("title")
             if s.get("alt"):
                 base["alt"] = s["alt"]
             merged.append(base)

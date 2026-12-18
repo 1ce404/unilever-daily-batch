@@ -13,6 +13,8 @@ brief 确认后才读写稿资料，直接创建对应文案脚本，确认文�
 
 本地可用 `brief_card.py --config $C --run $R [--brief <id>]` 看任务与历史参考；先由 Agent 用 MCP 保存本轮 `video_script_create` 原文到 `$R/platform/<product_key>-video_script_create.txt`。命令只展示，不代写、不检查 QC；无终端直接读相同来源。
 
+无口播段用 `type=original`，文案栏标「无口播」，不把标注写进口播正文或字幕。估算总长时计入原视频时长或图片显示时间。需要固定秒数时设置 duration_seconds，写法见[时长与转场](platform.md#时长与转场)。
+
 ## 画面与资源
 
 标签取自当前 `get_product().segment_tags`，历史 `footage_tags` 仅作定位线索。建脚本文案时只取标签，不提前读资源面；已登记但 count=0 的标签可用，不作为脚本门槛。配置后用 `get_video_script_visual_counts` 列真实缺料，再按用户要求补。
@@ -25,6 +27,6 @@ brief 确认后才读写稿资料，直接创建对应文案脚本，确认文�
 
 ## 交回与修改
 
-每份脚本给平台脚本页与「段／文案／画面／画面数量」四列表，另用一行交代时长依据；不把字数、秒数或 QC 检查加成表列。用户可直接说“B02 开头改成通勤场景”。先读原脚本、改指定部分、整份写回、回读后交新版，沿用原 `script_id`。只让受影响文案重新确认，纯音色／BGM／字幕等改动重交该份配置摘要；不重置其他已确认稿。改稿不限轮数，不为一轮修改新建脚本。花字播放用 `remotion_effects.props.play_mode` 的 segment／once，放在 props 而非 params；只改这类配置时保留文案与其他设置。配置摘要须等用户放行后再做 demo。
+每份脚本给平台脚本页与「段／文案／画面／画面数量」四列表，另用一行交代时长依据；不把字数、秒数或 QC 检查加成表列。用户可直接说“B02 开头改成通勤场景”。先读原脚本、改指定部分、整份写回、回读后交新版，沿用原 `script_id`。只让受影响文案重新确认，只改音色、BGM、字幕、无口播时长或转场时重交该份配置摘要；不重置其他已确认稿。改稿不限轮数，不为一轮修改新建脚本。花字播放用 `remotion_effects.props.play_mode` 的 segment／once，放在 props 而非 params；只改这类配置时保留文案与其他设置。配置摘要须等用户放行后再做 demo。
 
 本地 `review_doc.py render` 可输出简明待审正文，`approve`／`sync` 记录文案确认，`approve-config` 单独记录配置放行。它们只记录人审，不加本地 QC、相似度阈值或机器通过结论。飞书在线待审文档仅在用户需要时创建，不要求生产台账。

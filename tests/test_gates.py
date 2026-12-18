@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import brief_card
@@ -43,6 +44,15 @@ class DeliveryNamingTest(unittest.TestCase):
                       delivery_keyword='货架怎么选')
         self.assertEqual(delivery_name(self.cfg, self.b, [self.b]),
                          '261203-TZ-控油樱花1500g-AIGC-价格优惠（机制）-机制优惠：货架、超市，丰富场景-货架怎么选')
+
+    def test_name_starts_with_first_spoken_line_after_original_video_or_image(self):
+        expected = delivery_name(self.cfg, self.b, [self.b])
+        self.b['segments'] = [
+            {'id': '1', 'silent': True, 'footage': '原片开头'},
+            {'id': '2', 'type': 'original', 'duration_seconds': 2},
+            {'id': '3', 'type': 'dubbing', 'content': '衣领理好了，刘海还没理顺。'},
+        ]
+        self.assertEqual(delivery_name(self.cfg, self.b, [self.b]), expected)
 
     def test_explicit_ai_direction_keeps_schedule_name(self):
         self.b.update(direction_core='AI单人口播（测试）', direction_detail='单人演绎')
@@ -255,6 +265,62 @@ class ReviewRecordsTest(unittest.TestCase):
 
 
 class TwoStageScriptTest(unittest.TestCase):
+    def test_original_timing_and_transitions_reopen_configuration_and_demo_only(self):
+        fade = {'name': '快速淡化', 'type': 'quickFade', 'durationInFrames': 6}
+        for change in ({'duration_seconds': 4}, {'transition': [fade]},
+                       {'visual': {'shot_transitions': [fade]}}, {'visual': {'shot_transition': fade}}):
+            with self.subTest(change=change):
+                b = brief()
+                segment = {'id': '1', 'type': 'original', 'visual': {}}
+                b['segments'] = [segment]
+                b['approval']['copy_hash'] = copy_hash(b)
+                b['configuration_approval']['configuration_hash'] = configuration_hash(b)
+                b['demo_approval'] = {'by': '用户', 'configuration_hash': configuration_hash(b), 'demo_hash': demo_hash(b)}
+                self.assertIsNone(demo_problem(b))
+                segment.update(change)
+                self.assertIsNone(approval_problem(b))
+                self.assertIsNotNone(configuration_problem(b))
+                self.assertIsNotNone(demo_problem(b))
+
+    def test_empty_transition_list_turns_off_legacy_fade_but_null_keeps_it(self):
+        b = brief()
+        visual = {'shot_transition': {'name': '快速淡化', 'type': 'quickFade', 'durationInFrames': 6}}
+        b['segments'][0]['visual'] = visual
+        b['approval']['copy_hash'] = copy_hash(b)
+        b['configuration_approval']['configuration_hash'] = configuration_hash(b)
+        visual['shot_transitions'] = None
+        self.assertIsNone(configuration_problem(b))
+        visual['shot_transitions'] = []
+        self.assertIsNone(approval_problem(b))
+        self.assertIsNotNone(configuration_problem(b))
+        self.assertIn('shot_transition', visual)
+
+    def test_review_round_trip_keeps_an_original_image_out_of_the_voiceover(self):
+        with tempfile.TemporaryDirectory() as root:
+            run = Path(root)
+            (run / 'briefs').mkdir()
+            cfg = {'brand_key': 'test', 'brand': '测试品牌', 'products': {'p': PRODUCT}}
+            b = brief()
+            image = {'id': '1', 'type': 'original', 'duration_seconds': 2.5,
+                     'visual': {'props': {'tags': ['产品外观']}, 'shot_transitions': []}}
+            b.update(date='2026-12-18', direction='使用演示',
+                     segments=[image, {'id': '2', 'type': 'dubbing', 'content': '原来的口播'},
+                               {'id': '3', 'text': '旧版正文'}])
+            path = run / 'briefs/B1.json'
+            path.write_text(json.dumps(b))
+            rd.render(cfg, run)
+            xml = (run / 'review-test.xml').read_text()
+            self.assertIn('（无口播）', xml)
+            self.assertNotIn('原片原声', xml)
+            modified = xml.replace('原来的口播', '修改后的口播').replace('旧版正文', '旧版修改')
+            with patch.object(rd, 'lark_fetch', return_value=modified):
+                rd.sync(cfg, run, 'offline-review')
+            segments = json.loads(path.read_text())['segments']
+            self.assertEqual(segments[0], image)
+            self.assertEqual(segments[1]['content'], '修改后的口播')
+            self.assertNotIn('text', segments[1])
+            self.assertEqual(segments[2]['text'], '旧版修改')
+
     def test_rebuilt_demo_does_not_inherit_the_previous_cut_release(self):
         b = brief()
         b.update(job_id='old-task', demo_cut_ids=['old-cut'])

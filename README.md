@@ -19,7 +19,13 @@ python3 -I scripts/sync_skill.py --apply
 
 ## 用法与文件
 
-对 Agent 说“跑今天的排期”“按这个 brief 来”“B02 开头改一下”“demo 通过，继续本批”“看生产进度”。进度查询只读，不触发后续生产。
+| 对 Agent 说 | 接下来会做什么 |
+|---|---|
+| 跑今天的排期 | 先给四列 brief，确认后建稿 |
+| B02 开头换成通勤场景 | 在原脚本改指定部分，交回这一稿 |
+| demo 通过，继续本批 | 保留 demo，按实际缺口补齐整批 |
+| 目标 10 条，第 3 和第 7 条失败了，补一下 | 先核对任务，只[补做失败序号](references/mcp-flow.md#补齐本批混剪)，其余 8 条保留 |
+| 看生产进度 | 只查状态，列出已完成数、在途项和失败原因 |
 
 | 路径 | 内容 |
 |---|---|
@@ -40,8 +46,12 @@ python3 -I scripts/sync_skill.py --apply
 
 运行数据放技能目录外的 `runs/YYYYMMDD/`。旧版 `lint_copy.py`、QC 分册、质量阈值和卡审库已移除，人审命令只记录真实确认。
 
-本次工具信息同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/main/agent/skills/video-remix) 的 `f93d7b1`（2026-12-17），并摘录同提交的 message-ui。2026.12.17.1 同步素材候选先展示、用户选择后 approve／dismiss、入库后回查真实切片，以及整批异步轮询规则。生成 success 且 approval_status=pending 只表示候选可预览，取得真实 segment_id 才报告切片入库。用户只要素材时到切片交回为止，同一候选选择不因入库重问。
+## 当前版本
 
-已知工具直调、会话内保留 schema、只读视觉理解、资源预览、对话媒体展示、两阶段建稿、发布文案与分发码等既有能力继续适用。业务 brief 与整批交付规则仍按本技能。GitHub 更新不等于已重新发布 GEA 工作区技能或 Agent。
+[版本号](VERSION)和[上游提交](references/platform.md)分别记录本技能发布版本与同步的 video-remix、message-ui 来源。GitHub 更新与 GEA 工作区发布分开进行。
 
-2026.12.15.1 合并 [PR #6](https://github.com/1ce404/unilever-daily-batch/pull/6) 的清扬制作约定与每日 DAM 交付，并同步上述工具更新。首次入库确认归档位置，复用或创建交付日的 `MMDD-成片交付` 目录。同步后一次核对实际入库与排期，再交回每日目录分享文本。清扬既定链接设置为互联网用户无需登录即可下载，永久有效，交付前回查实际设置。
+- 混剪按失败序号补做，额外需要的条数单独追加。只改无口播段时长或转场时，保留文案确认，重新确认配置与 demo。
+- [生图](references/aigc-production.md#按需生图与参考图)先拿任务再取图。[图片切片](references/platform.md#登记图片与视频切片)可独立登记。AI 视频仍由用户选中后入库，回查到真实 segment_id 才算完成。
+- [资源](references/platform.md#资源与试听)按产品所属空间筛选。[分享](references/delivery.md)区分补缺、改写和确认沿用，分组按工作空间管理。
+
+清扬沿用 [PR #6](https://github.com/1ce404/unilever-daily-batch/pull/6) 的[制作约定](references/qingyang-production.md)和[每日 DAM 交付](references/dam-delivery.md#清扬每日-dam-入库与分享)。首次入库确认位置，复用或创建交付日的 `MMDD-成片交付` 目录。交付前核对最新排期、实际入库数及链接的免登录下载、永久有效设置。
