@@ -1,6 +1,6 @@
 # 平台字段与工具摘要
 
-2026-12-18 同步自 [video-remix 与同版 message-ui](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/3b176a0175318566ae0126d56a514d1126e6b21b/agent/skills/video-remix)。main 提交 `3b176a0`，最近一次技能变更 `4466528`。业务流程见 [mcp-flow.md](mcp-flow.md)，字段以当前环境为准。
+2026-12-21 同步自 [video-remix](https://git.tezign.com/AI/gea-clipo-remix-ai/-/tree/0dc4ee8fe8896fe2a9ba828762d61c4dabac6c33/agent/skills/video-remix) 与同版 message-ui。main 提交 `0dc4ee8`，最近一次技能变更 `991c9f8`。业务流程见 [mcp-flow.md](mcp-flow.md)，工具可用性以当前环境为准。
 
 ## 工具加载
 
@@ -20,7 +20,7 @@ GEA 的 `executeJavaScript` 内连接器目录仍是全量，不受 direct 分�
 |---|---|---|
 | 文案、规格与脚本配置 | references/video-script.md | references/tools/script.md |
 | BGM、音色、字幕、花字 | references/resources.md | references/tools/resources.md |
-| 产品与提示词 | references/product.md、references/prompts.md | references/tools/product.md |
+| 产品、标签字典与提示词 | references/product.md、references/prompts.md | references/tools/product.md |
 | 选片与加工 | references/segments.md、references/materials.md | references/tools/segments.md |
 | 生成、续产、渲染与审核 | references/cuts.md、references/video-remix.md、references/jobs.md | references/tools/cuts.md |
 | 分享、发布文案与分发码 | references/delivery.md | references/tools/delivery.md |
@@ -32,13 +32,16 @@ GEA 的 `executeJavaScript` 内连接器目录仍是全量，不受 direct 分�
 
 ## 产品与口径
 
-`get_product_prompts(product_id,prompt_type)` 一次一类，可读 `video_script_create / material_generation / material_segment_tags / material_segment_review / video_cut_review`。写／改文案、配置脚本前本轮读 `video_script_create` 全文；生成 AI 素材前读 `material_generation`，服务端不自动拼进 prompt。空 prompt 是未配置，读取失败才是阻塞。
+| 需求 | 使用的工具 |
+|---|---|
+| 定位产品 | `list_products` 只返回 id、name 和 workspace_id。按产品所属空间选资源、建分享分组 |
+| 查资料与数量 | `get_product` 返回产品资料、counts 和 segment_tags。后者仅列启用且有切片命中的标签 |
+| 查完整字典 | `list_product_tags(product_id,scope="all")` 包含停用和暂无切片的标签。新增、改名、启停与删除见[产品标签与切片](product-tags.md) |
+| 修改资料 | `update_product(product_id,name?,description?)` 只更新给出的非空字段，空串不清空。返回 id、name、description、workspace_id。标签单独维护，迁移工作空间去后台 |
 
-`video_script_rewrite / publish_copy_generate` 只能写不能读，不能列入必读清单或假称已读；分享上实际发布文案可用 `manage_share_publish_copy(action="read")`，见 [交付分册](delivery.md#分享层发布文案)。QC 标准与判定由平台维护；改共享口径需明确授权，整份覆盖，不凭空编原文备份。`update_product` 只改 name／description／tags，已不接收 workspace_id；迁移产品所属空间去后台。
+`get_product_prompts(product_id,prompt_type)` 每次读一类。写改文案及配置脚本前读本轮 `video_script_create` 全文，配置时另读 `material_segment_tags` 了解切片如何选标签。生成 AI 素材前读 `material_generation`，服务端不会自动拼入提示词。`material_segment_review` 和 `video_cut_review` 按需读取，QC 由平台判定。空提示词表示未配置，读取失败时如实报告。
 
-`list_products` 只返回 id、name 和 workspace_id，详细资料、数量与切片标签查 `get_product`。读取和更新产品时均可从返回值取得 workspace_id，用它选资源、建分享分组。
-
-脚本标签取 `get_product().segment_tags`，已登记的标签即使 count 为 0 也能写稿。产品分类 tags 和库存系统筛选项不写入脚本。`get_video_script_visual_counts` 的 null 表示无法计数，原因查 failed。
+`video_script_rewrite / publish_copy_generate` 只写不读。查分享上的实际文案按[交付分册](delivery.md#分享层发布文案)执行。共享口径需明确授权，写入整份覆盖，能读到的原文先留存。
 
 ## 脚本字段：先文案，后配置
 

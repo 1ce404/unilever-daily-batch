@@ -2,6 +2,8 @@
 
 Python 3 + Clipo Remix MCP + 飞书读取工具。业务按 SKILL.md，字段摘要按 references/platform.md；以当前工具定义和平台产品口径为准。
 
+产品标签按 references/product-tags.md 维护。产品摘要用于写稿，字典用于核实标签状态，脚本画面数用于判断缺料。清扬与 Clipo 新素材共用切片补标规则。
+
 目录：scripts/ 管排期、任务卡、人审记录与版本同步（七个 Python 文件）；references/ 管业务流程与字段；config/ 管产品定位、资料来源和命名；gold/ 管历史范本；tests/ 管离线回归。各目录地图见同目录 CLAUDE.md。
 
 GEA 已知确切工具名与入参可直调，需要 schema 才点名加载；同会话保留加载状态。视觉理解只读按需使用，媒体交回按 references/presentation.md 适配环境；未渲染 demo 交任务页，不为展示启动渲染。

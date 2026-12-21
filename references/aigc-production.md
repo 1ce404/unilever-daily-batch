@@ -14,7 +14,9 @@
 6. 查齐本轮后，把所有成功的待选候选按 1、2、3 编号，保存序号与真实 job_id 的对应，按 [presentation.md](presentation.md) 展示 object_url，并附用途与各候选实际状态，请用户选择保留哪些。此时 segment_id、标签或平台审核未返回就不编写。生成授权不自动等于候选通过；已有同对象同版本的明确选择可沿用，不重复问。
 7. 用户明确选择后，按决定分批调用 `decide_material_generations(job_ids,decision)`，每批最多 50 个真实任务 id。保留项用 approve，完整选择范围内其余待选项用 dismiss。只处理成功且待选的候选，不猜测未表态的范围。核对 items 的 id、status、approval_status，结果不明先查原任务，已决定的不重复提交。
 8. 对保留项继续 `get_material_generations`，直到 **status=success 且 segment_id 非空** 才报告入库完成。此时已转存、登记并完成一次理解，无需再全量 `understand_segments`，只有实际理解失败才补跑失败项。直接保存 job_id → segment_id／segment；segment 含 id／kind／name／tags／review／review_reason／duration_ms／width／height／video_url／cover_url。历史已入库任务确无映射时，才用产品切片列表、生成时间、ai_generated 与时长核实，仍不能从任务 id 推造或按邻近项猜 id。已放弃、失败、待选或入库在途的候选不计入可用素材。
-9. 核入库项的目标标签，必要时 `update_segments(...,tags=[目标标签],tag_mode="add",ai_generated=true)` 保留其他标签。业务标签用「AI-MMDD-素材方向」，产品标签面不存在时按已有授权补必要标签，不擅改共享产品口径。给切片列表与真实用途、标签、平台状态；本地仅在 brief 的 `new_aigc_tags / new_aigc_segment_ids` 记录本次选中且实际入库的范围。候选选择原话绑定到对应切片，可沿用记录素材人审，不因入库重问；未曾获人审的外部新增素材仍须确认。素材确认不替代配置或 demo 放行，现有素材不因为标签以 AI 开头就重做生成与人审。
+9. 逐条核对 `segment.tags` 与脚本所需的画面标签。业务标签沿用「AI-MMDD-素材方向」。缺少的标签先核产品字典，未登记时按授权新增，再[给选中的切片补标签](product-tags.md#给切片补标签)，保留 `ai_generated=true`。挂回脚本后回查该段画面数，分别说明已入库和可供本段使用的数量。
+
+交回切片列表、用途、实际标签与平台状态。brief 的 `new_aigc_tags / new_aigc_segment_ids` 只记录本次选中且实际入库的范围。候选选择原话可沿用为对应切片的人审，未获人审的外部新增素材仍须确认。素材确认不替代配置或 demo 放行。已有素材不因标签以 AI 开头就重新生成或人审。
 
 脚本水印用 `config.compliance_watermark`，默认遵循当前口径／用户要求，不用旧生成参数。用户点名仅生成素材时，完成候选交回、用户选择、入库回查与切片链接后结束，不接脚本、混剪或渲染。
 

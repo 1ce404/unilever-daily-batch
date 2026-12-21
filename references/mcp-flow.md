@@ -6,8 +6,8 @@
 
 一个 brief 一份脚本，脚本数不按视频出片条数增加。GEA 已知工具名与入参时可直调，需要 schema 才按 [工具加载](platform.md#工具加载) 点名，显式 load 后下一步调用；同会话已加载不重载。建文案时不查音色／BGM 等资源工具。
 
-1. 读取 `get_product` 和本轮 `get_product_prompts(product_id,prompt_type="video_script_create")` 全文，只在写稿时按需读团队参考。空 prompt 与读取失败分开处理。产品 `segment_tags` 中已登记且 count 为 0 的标签也可用于脚本，不因当前缺料改方向。
-2. 按 [writing.md](writing.md) 写标题、语言、各段纯文案与画面条件：`id / type / content / ai_rewrite / visual`。`visual` 用当前产品真实标签，一段一个。此时不查音色、BGM、字体等资源，不提前配成片规格；`vo_rewrite_prompt` 默认不填。
+1. 读取 `get_product` 和本轮 `get_product_prompts(product_id,prompt_type="video_script_create")` 全文。区分提示词为空与读取失败，按需参考团队历史稿。
+2. 按[写稿分册](writing.md)写标题、语言和各段 `id / type / content / ai_rewrite / visual`。从 `segment_tags` 为每段选一个真实标签。目标标签缺席时按[标签字典](product-tags.md#找到目标标签)区分缺料、停用和未登记，保留脚本方向。此时不查音色、BGM、字体等资源，不提前配成片规格，`vo_rewrite_prompt` 默认不填。
 3. `create_video_script(product_id,title,config={language},segments)` 直接建有正文的初稿，`video` 和其他 config 走工具缺省；不是先建空壳。`product_id` 为必填真实产品 id。`get_video_script` 回读一次，记录 brief → `script_id`，再 `get_video_script_visual_counts` 读各段画面数量，只报数，缺料不挡脚本。
 4. 给每份脚本页链接和四列表 **段／文案／画面／画面数量**；时长依据用一行说明，秒数、字数不加进表头。偏差／疑问简短说明，不加 QC 对照表或循环自检关卡，停下等对应脚本人审。
 
@@ -15,7 +15,7 @@
 
 ## 配置规格与资源：文案确认后再做 ⏸
 
-1. 文案与画面条件获用户放行后，重读当前脚本及本轮 `video_script_create`；本地可用 `review_doc.py gate --stage config --brief <id>` 核记录。
+1. 文案与画面条件获用户放行后，重读脚本，按[产品口径](platform.md#产品与口径)读取本轮 `video_script_create` 和 `material_segment_tags`。本地可用 `review_doc.py gate --stage config --brief <id>` 核记录。
 2. 按产品口径配置规格、封面、字幕、音色、BGM、贴图、水印及发布文案。用产品的工作空间筛选[可见资源](platform.md#资源与试听)，随机选分类时读到分类名或文件夹 id 即可。分段音效、花字、分屏、[无口播时长与转场](platform.md#时长与转场)按已确认需求设置。
 3. `update_video_script` 整份替换。以最新 `get_video_script` 返回为底，保留所有既有字段，只改指定部分。尤其要保留各段完整的 `visual`、`duration_seconds`、`transition` 和旧版效果。见[脚本字段](platform.md#脚本字段先文案后配置)。
 4. 回读确认本次字段真实保存、既有字段没被写丢；配置发现文案也需修改则先交该脚本文案确认。`get_video_script_visual_counts` 重读后只列真实缺料，不自动补料或降条件。写入丢键应修正，不能把写入失败称为已配置。
@@ -27,7 +27,7 @@
 
 ## demo：只交本次混剪列表 ⏸
 
-前置是对应脚本文案与配置分别已获放行、需要的新素材已获人审且实际入库，并获准做 demo。Clipo AI 候选先按 [AIGC 流程](aigc-production.md) 选择、approve，再查到真实 segment_id；待选视频不算可用素材。同一候选的选择确认可沿用为对应切片的人审，不因入库重问。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录；它不做内容 QC。
+文案和配置分别获放行且已获准做 demo 后，按当前脚本组装。需要补料的段先按 [AIGC 流程](aigc-production.md)确认候选、回读真实 segment_id，并核实该段能选到补入的画面。同一候选的选择可沿用为对应切片的人审，不因入库重问。本地可用 `review_doc.py gate --stage demo --brief <id>` 检查人审记录。
 
 1. `generate_video_cuts(script_id, quantity=1)`，配置含水印均取脚本自身 `config`，保存 `job_id`。
 2. 用 `get_video_cut_generation(job_id)` 查到终态，再分页读 `list_video_cut_generation_cuts(job_id,skip,limit)`。若第 1 条组装失败，按下节[原序号补做](#补齐本批混剪)，实际拿到 demo 的 `cut_id` 后再交回。正文取 `get_video_cut` 的 `voiceover_rewrite`，需要时间轴时才加 `with_draft=true`。
