@@ -1,7 +1,9 @@
 """Protect the small entrypoint, local-only helper boundary and schema integrity."""
 import json
+import re
 import unittest
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,6 +29,18 @@ class Budget(unittest.TestCase):
     def test_skill_md_stays_small(self):
         n = len((ROOT / "SKILL.md").read_text())
         self.assertLessEqual(n, 7000, f"SKILL.md {n} 字符：规则正文移到 references/ 或 config，不往主流程加")
+
+    def test_local_reading_paths_resolve_within_the_installed_skill(self):
+        # Platform chapters come from MCP. Relative links must work in a standalone install.
+        for source in [ROOT / "SKILL.md", *(ROOT / "references").glob("*.md")]:
+            for link in re.findall(r"\[[^\]]*\]\(([^)]+)\)", source.read_text()):
+                url = urlsplit(link)
+                if url.scheme or url.netloc or not url.path:
+                    continue
+                with self.subTest(source=source.name, link=link):
+                    target = (source.parent / unquote(url.path)).resolve()
+                    self.assertIn(ROOT, target.parents)
+                    self.assertTrue(target.is_file(), target)
 
     def test_json_config_remains_readable_and_has_real_product_identity(self):
         for f in (ROOT / "config").rglob("*.json"):

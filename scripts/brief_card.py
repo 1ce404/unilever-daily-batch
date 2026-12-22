@@ -15,7 +15,11 @@ def platform_rules(cfg, run, keys):
     for key in keys:
         p = Path(run) / "platform" / f"{key}-video_script_create.txt"
         if not p.exists():
-            raise SystemExit(f"缺 {p}：先用 MCP get_product_prompts(product_id={cfg['products'][key]['clipo_product_id']}, prompt_type=video_script_create) 读取本轮全文")
+            product_id = cfg["products"][key]["clipo_product_id"]
+            raise SystemExit(
+                f"缺少 {p}。请按 MCP v2 的当前产品契约，用 execute 读取产品 {product_id} "
+                "本轮的写稿提示词全文，保存到上述路径。"
+            )
         cfg["products"][key]["_platform_prompt"] = p.read_text()
 
 

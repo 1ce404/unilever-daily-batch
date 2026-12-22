@@ -185,7 +185,8 @@ class PlatformRuleCardTest(unittest.TestCase):
             cfg = {'products': {'p': {'clipo_product_id': 'abc'}}}
             with self.assertRaises(SystemExit) as error:
                 brief_card.platform_rules(cfg, root, ['p'])
-            self.assertIn('get_product_prompts', str(error.exception))
+            self.assertIn('abc', str(error.exception))
+            self.assertIn(str(Path(root, 'platform', 'p-video_script_create.txt')), str(error.exception))
             path = Path(root) / 'platform'
             path.mkdir()
             (path / 'p-video_script_create.txt').write_text('')
