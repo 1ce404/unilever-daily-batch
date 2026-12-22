@@ -143,6 +143,11 @@ class ReviewGateTest(unittest.TestCase):
             rd.approve_demo({}, run, ['B1'], 'Agent', '已看字体/音色/素材证据', '你确认满足要求后批量')
             a = json.loads((run / 'briefs' / 'B1.json').read_text())['demo_approval']
             self.assertEqual((a['by'], a['mode'], a['instruction']), ('Agent（用户委托）', 'delegated_check', '你确认满足要求后批量'))
+            with self.assertRaises(SystemExit) as pending:
+                rd.gate({}, run, ['B1'], 'bulk')
+            self.assertEqual(pending.exception.code, 1)
+            rd.set_ai_review({}, run, ['B1'], '用户', '这批开成片审核', 'on')
+            self.assertEqual(json.loads((run / 'briefs' / 'B1.json').read_text())['demo_approval'], a)
             with self.assertRaises(SystemExit) as passed:
                 rd.gate({}, run, ['B1'], 'bulk')
             self.assertEqual(passed.exception.code, 0)
@@ -161,12 +166,97 @@ class ReviewGateTest(unittest.TestCase):
             run = Path(root)
             (run / 'briefs').mkdir()
             (run / 'briefs' / 'B1.json').write_text(json.dumps(b, ensure_ascii=False))
+            with self.assertRaises(SystemExit) as pending:
+                rd.gate(cfg, run, ['B1'], 'bulk')
+            self.assertEqual(pending.exception.code, 1)
+            rd.set_ai_review(cfg, run, ['B1'], '用户', '不开成片审核', 'off')
             from io import StringIO
             from unittest.mock import patch
             with patch('sys.stdout', new=StringIO()) as out, self.assertRaises(SystemExit):
                 rd.gate(cfg, run, ['B1'], 'bulk')
         self.assertIn('脚本标题：', out.getvalue())
         self.assertIn('分组名：', out.getvalue())
+
+
+class FinalReviewChoiceTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.run_dir = Path(tmp.name)
+        self.folder = self.run_dir / 'briefs'
+        self.folder.mkdir()
+        for bid in ('B1', 'B2', 'B3'):
+            (self.folder / f'{bid}.json').write_text(json.dumps(dict(brief(), brief_id=bid)))
+
+    def read(self, bid='B1'):
+        return json.loads((self.folder / f'{bid}.json').read_text())
+
+    def record(self, cmd, note, *flags):
+        argv = ['review_doc.py', cmd, '--config', 'lux', '--run', str(self.run_dir),
+                '--brief', 'B1', '--by', '用户', '--note', note, *flags]
+        with patch.object(sys, 'argv', argv):
+            rd.main()
+
+    def assert_bulk(self, allowed, *ids):
+        with self.assertRaises(SystemExit) as status:
+            rd.gate({}, self.run_dir, ids or ['B1'], 'bulk')
+        self.assertEqual(status.exception.code, 0 if allowed else 1)
+
+    def test_demo_and_review_together_apply_only_to_selected_briefs(self):
+        for mode, note in [('on', '两条 demo 都可以，这批开审核'), ('off', '两条都可以，本批不审')]:
+            with self.subTest(mode=mode):
+                self.record('approve-demo', note, '--brief', 'B2', '--ai-review', mode)
+                for bid in ('B1', 'B2'):
+                    saved = self.read(bid)
+                    self.assertEqual(saved['demo_approval']['note'], note)
+                    self.assertEqual(rd.review_mode(saved), mode)
+                    self.assertEqual(saved['ai_review']['note'], note)
+                self.assert_bulk(True, 'B1', 'B2')
+                self.assertNotIn('ai_review', self.read('B3'))
+                self.assertNotIn('demo_approval', self.read('B3'))
+
+    def test_early_opt_out_survives_new_demo_without_approving_it(self):
+        self.record('set-ai-review', '这批成片不审', '--ai-review', 'off')
+        self.assertNotIn('demo_approval', self.read())
+        self.assert_bulk(False)
+        self.record('approve-demo', '样片可以')
+        self.assert_bulk(True)
+        b = self.read()
+        b.update(job_id='new-task', demo_cut_ids=['new-cut'])
+        (self.folder / 'B1.json').write_text(json.dumps(b))
+        self.assert_bulk(False)
+        self.record('approve-demo', '新版也可以')
+        self.assertEqual(self.read()['ai_review'], b['ai_review'])
+        self.assert_bulk(True)
+
+    def test_demo_only_waits_for_choice_even_for_one_cut(self):
+        b = self.read()
+        b['quantity'] = 1
+        (self.folder / 'B1.json').write_text(json.dumps(b))
+        self.record('approve-demo', 'demo 通过')
+        self.assertIsNone(rd.review_mode(self.read()))
+        self.assert_bulk(False)
+        self.record('set-ai-review', '这条开审核', '--ai-review', 'on')
+        self.assertEqual(self.read()['demo_approval']['note'], 'demo 通过')
+        self.assert_bulk(True)
+
+    def test_no_default_or_implicit_review_permission(self):
+        with patch('sys.stderr'):
+            for cmd, flags in [('set-ai-review', []), ('approve-demo', ['--ai-review', 'auto']),
+                               ('approve-config', ['--ai-review', 'on'])]:
+                with self.subTest(cmd=cmd), self.assertRaises(SystemExit):
+                    self.record(cmd, '好的', *flags)
+        self.assertNotIn('ai_review', self.read())
+        self.assertIsNone(rd.review_mode({'ai_review': {'mode': 'off'}}))
+
+    def test_delegated_demo_records_users_choice_separately_from_agent_evidence(self):
+        instruction = '你检查 demo，没问题就继续，这批不用成片审核'
+        self.record('approve-demo', '已核对配置和素材', '--delegated', instruction, '--ai-review', 'off')
+        saved = self.read()
+        self.assertEqual(saved['demo_approval']['by'], 'Agent（用户委托）')
+        self.assertEqual(saved['ai_review']['by'], '用户')
+        self.assertEqual(saved['ai_review']['note'], instruction)
+        self.assert_bulk(True)
 
 
 class PlatformRuleCardTest(unittest.TestCase):

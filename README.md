@@ -22,10 +22,10 @@ url = "https://clipo-remix.tezign.com/mcp/v2"
 | 跑今天的排期 | 按每份 10 条、AHC 每份 15 条拆分，先给四列 brief |
 | B02 开头改成通勤场景 | 在原脚本改指定部分，只重交受影响的稿件 |
 | 这条 demo 不合适，换个开头 | 保留旧任务，改稿确认后另做一条，不把两版混在一起 |
-| demo 通过，继续本批 | 计入保留的 demo，优先补失败序号，按实际缺口追加 |
+| demo 通过，这批不开成片 AI 审核 | 保留 demo，按实际缺口补齐，统一渲染成功后交付 |
 | 看进度 | 只读混剪、渲染、审核与交付状态，不启动下游任务 |
 
-本批混剪齐备后统一渲染、平台审核和分享。清扬另按[制作约定](references/qingyang-production.md)和[每日 DAM 交付](references/dam-delivery.md)执行。平台负责 QC，仓库不维护本地判定标准。
+确认 demo 时一起问本批是否开启成片 AI 审核。已有明确选择就不重复问。整批齐备后统一渲染，开启按平台通过数交付，关闭按渲染成功数交付。清扬另按[制作约定](references/qingyang-production.md)和[每日 DAM 交付](references/dam-delivery.md)执行。平台负责 QC，仓库不维护本地判定标准。
 
 ## 安装和业务版本更新
 

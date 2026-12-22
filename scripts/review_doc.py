@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # [INPUT]: brief、脚本内容、本次新增素材与用户原话；飞书评审原文按需读取。
-# [OUTPUT]: brief／脚本待审文档，保留无口播段，分阶段记录文案、配置、素材与 demo 确认。
+# [OUTPUT]: brief／脚本待审文档，保留无口播段，分阶段记录文案、配置、素材、demo 确认与本批成片 AI 审核选择。
 # [POS]: 本地确认辅助，平台操作只走 MCP；无终端时可在对话记录同样信息。
 """Render the day's briefs for human review, and read reviewer edits back.
 
@@ -14,7 +14,8 @@
 
     # or: the reviewer approved outside Feishu (said so in chat) — record who and their words
     python3 scripts/review_doc.py approve --config qingyang --run runs/20261030 --brief 1030-B01 --by 用户 --note "这几条通过"
-    # 用户 11-22 流程：脚本人审 →（用 AI 素材时）素材人审 approve-aigc → demo 人审 approve-demo → 量产
+    # Record both answers together, or use set-ai-review for a separate batch decision.
+    python3 scripts/review_doc.py approve-demo --config qingyang --run runs/20261030 --brief 1030-B01 --by 用户 --note "demo 通过，这批不用 AI 审核" --ai-review off
 
 The 文案 cell lists each segment as one line, 【S1 钩子】 followed by that segment's sentence; reviewers
 edit the sentence in place. The 审核 cell takes 通过 / 驳回 / 修改意见.
@@ -36,6 +37,7 @@ from common import configuration_hash, configuration_problem, demo_hash
 
 ROLE_CN = {"hook": "钩子", "pain": "痛点", "product": "产品", "selling": "卖点", "effect": "体感", "cta": "CTA"}
 HEAD = ["编号", "产品", "内容方向", "文案", "审核"]
+AI_REVIEW = {"on": "已开启", "off": "已关闭"}
 
 
 def esc(s):
@@ -217,8 +219,34 @@ def approve(cfg, run, ids, by, note):
         print(f"✅ {bid} 已记为 {by} 审核通过")
 
 
+def review_mode(brief):
+    """A missing decision is distinct from an explicit opt-out."""
+    choice = brief.get("ai_review")
+    if not isinstance(choice, dict) or not isinstance(choice.get("mode"), str) or choice["mode"] not in AI_REVIEW:
+        return None
+    if not all(isinstance(choice.get(k), str) and choice[k].strip() for k in ("by", "note")):
+        return None
+    return choice["mode"]
+
+
+def record_ai_review(brief, mode, by, note):
+    if mode not in AI_REVIEW or not (by or "").strip() or not (note or "").strip():
+        raise ValueError("成片 AI 审核需要明确的 on/off、确认人和原话")
+    brief["ai_review"] = {"mode": mode, "by": by, "note": note, "at": time.strftime("%Y-%m-%d %H:%M")}
+
+
+def set_ai_review(cfg, run, ids, by, note, ai_review):
+    """Record a batch choice only for the specified briefs, independently of demo release."""
+    for bid in ids:
+        path = run / "briefs" / f"{bid}.json"
+        brief = json.loads(path.read_text())
+        record_ai_review(brief, ai_review, by, note)
+        path.write_text(json.dumps(brief, ensure_ascii=False, indent=2))
+        print(f"✅ {bid} 本批成片 AI 审核{AI_REVIEW[ai_review]}")
+
+
 def gate(cfg, run, ids, stage):
-    """配置前要 G1，demo 前要 G1/G2/新素材确认，量产另要 demo 确认。任一不过 exit 1。
+    """配置前要 G1，demo 前要 G1/G2/新素材确认，量产另要 demo 放行与成片 AI 审核选择。任一不过 exit 1。
     通过的同时打印平台要照抄的名字：脚本标题、分享名、当天分组名。"""
     blocked, everyone = 0, (day_briefs(run, cfg) if cfg.get("naming") else [])
     for bid in ids:
@@ -228,9 +256,14 @@ def gate(cfg, run, ids, stage):
             why = configuration_problem(b) or aigc_problem(b) or (stage == "bulk" and demo_first(cfg, b) and demo_problem(b))
         if not why and stage == "bulk" and permits_preview(b):
             why = "只有单条 demo 委托，客户还没审"
+        mode = review_mode(b)
+        if not why and stage == "bulk" and not mode:
+            why = "本批成片 AI 审核尚未选择。已有答复用 set-ai-review 记录，否则只补问这一项"
         blocked += bool(why)
         action = {"config": "配置脚本", "demo": "出 demo", "bulk": "量产"}[stage]
         print(f"⛔ {bid} 不能{action}：{why}" if why else f"✅ {bid} 可以{action}")
+        if not why and stage == "bulk":
+            print(f"   本批成片 AI 审核{AI_REVIEW[mode]}")
         if not why and cfg.get("naming"):
             print(f"   脚本标题：{video_title(cfg, b)}\n   分享名：{delivery_name(cfg, b, everyone)}"
                   f"\n   分组名：{group_name(cfg, b['date'].replace('-', ''))}")
@@ -252,9 +285,8 @@ def approve_config(cfg, run, ids, by, note):
         print(f"✅ {bid} 配置已记为 {by} 放行；demo 尚待确认")
 
 
-def approve_demo(cfg, run, ids, by, note, delegated=None):
-    """User 11-17 (HC): record that a person watched a brief's demo and said OK; `submit` then makes the bulk.
-    Pins the copy the demo was made from, so later copy edits need a new demo."""
+def approve_demo(cfg, run, ids, by, note, delegated=None, ai_review=None):
+    """Bind approval to this demo. Retain any earlier batch choice unless explicitly changed."""
     for bid in ids:
         p = run / "briefs" / f"{bid}.json"
         b = json.loads(p.read_text())
@@ -266,8 +298,10 @@ def approve_demo(cfg, run, ids, by, note, delegated=None):
                               "copy_hash": copy_hash(b), "configuration_hash": configuration_hash(b), "demo_hash": demo_hash(b)}
         if delegated:  # 用户原话委托 Agent 检查后量产：单独记委托，不冒充客户看过
             b["demo_approval"].update(by="Agent（用户委托）", mode="delegated_check", instruction=delegated, evidence=note)
+        if ai_review is not None:
+            record_ai_review(b, ai_review, "用户" if delegated else by, delegated or note)
         p.write_text(json.dumps(b, ensure_ascii=False, indent=2))
-        print(f"✅ {bid} demo 已记为 {by} 审核通过，下一步按 SKILL ⑥ 用 MCP 量产")
+        print(f"✅ {bid} demo 已记为 {by} 确认通过，本批成片 AI 审核{AI_REVIEW.get(review_mode(b), '待选择')}")
 
 
 def approve_aigc(cfg, run, ids, by, note):
@@ -290,9 +324,10 @@ def approve_aigc(cfg, run, ids, by, note):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["brief", "approve-brief", "render", "sync", "approve", "approve-config", "approve-aigc", "approve-demo", "gate"])
+    ap.add_argument("cmd", choices=["brief", "approve-brief", "render", "sync", "approve", "approve-config", "approve-aigc", "approve-demo", "set-ai-review", "gate"])
     ap.add_argument("--stage", choices=["config", "demo", "bulk"], help="gate: 配置、出 demo 还是量产")
     ap.add_argument("--delegated", help="approve-demo: 用户委托 Agent 检查后量产的原话；--note 写检查证据")
+    ap.add_argument("--ai-review", choices=AI_REVIEW, help="用户明确选择的本批成片 AI 审核开关")
     ap.add_argument("--config", required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--doc")
@@ -300,6 +335,10 @@ def main():
     ap.add_argument("--by", help="approve: 谁审的（人，不能是 agent）")
     ap.add_argument("--note", help="approve: 审核人原话")
     args = ap.parse_args()
+    if args.cmd == "set-ai-review" and args.ai_review is None:
+        ap.error("set-ai-review 需要 --ai-review on 或 off")
+    if args.ai_review is not None and args.cmd not in ("approve-demo", "set-ai-review"):
+        ap.error("--ai-review 只用于 approve-demo 或 set-ai-review")
     cfg, run = load_config(args.config), Path(args.run)
     if args.cmd == "brief":
         render_brief(cfg, run)
@@ -312,12 +351,14 @@ def main():
             raise SystemExit("gate 要写 --brief 和 --stage config|demo|bulk")
         gate(cfg, run, args.brief, args.stage)
     elif args.cmd == "approve-demo" and args.brief and args.note and args.delegated:
-        approve_demo(cfg, run, args.brief, "Agent", args.note, args.delegated)
+        approve_demo(cfg, run, args.brief, "Agent", args.note, args.delegated, ai_review=args.ai_review)
     else:
-        if not (args.brief and args.by and args.note):
+        if not (args.brief and (args.by or "").strip() and (args.note or "").strip()):
             raise SystemExit(f"{args.cmd} 要写 --brief、--by（审核人）和 --note（审核人原话）")
-        {"approve-brief": approve_brief, "approve": approve, "approve-config": approve_config, "approve-aigc": approve_aigc, "approve-demo": approve_demo}[args.cmd](
-            cfg, run, args.brief, args.by, args.note)
+        handlers = {"approve-brief": approve_brief, "approve": approve, "approve-config": approve_config,
+                    "approve-aigc": approve_aigc, "approve-demo": approve_demo, "set-ai-review": set_ai_review}
+        options = {"ai_review": args.ai_review} if args.ai_review is not None else {}
+        handlers[args.cmd](cfg, run, args.brief, args.by, args.note, **options)
 
 
 if __name__ == "__main__":

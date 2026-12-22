@@ -7,5 +7,5 @@
 - overview.py：按日期展示品线条数，只读不生产。
 - parse_schedule.py：当期排期或本次需求拆空 brief，默认 10／AHC 15，保留已存在稿件。
 - brief_card.py 按产品读取本轮写稿原文。缺文件时给出保存路径与产品 id，平台读取动作由 MCP v2 提供。
-- review_doc.py 输出四列 brief 和脚本文档，回读改稿时保留无口播段，分别记录文案、配置、素材和 demo 人审。
+- review_doc.py 输出四列 brief 和脚本文档，回读改稿时保留无口播段，分别记录文案、配置、素材与 demo 人审。成片 AI 审核选择可随 demo 一起记录，也可单独记录。
 - sync_skill.py：原地更新、版本及本地改动保护，不创建旧版副本。
