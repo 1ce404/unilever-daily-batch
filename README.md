@@ -27,6 +27,10 @@ url = "https://clipo-remix.tezign.com/mcp/v2"
 
 确认 demo 时一起问本批是否开启成片 AI 审核。已有明确选择就不重复问。整批齐备后统一渲染，开启按平台通过数交付，关闭按渲染成功数交付。清扬另按[制作约定](references/qingyang-production.md)和[每日 DAM 交付](references/dam-delivery.md)执行。平台负责 QC，仓库不维护本地判定标准。
 
+## 批量写稿
+
+同产品本轮提示词共用一份。逐稿保留人群、测试卖点和结构，不给客户的四列确认表加列。只写指定稿时可以重复使用 `--brief`，需要历史产品资料和范本才加 `--history`。详见[写稿任务卡](references/writing.md#本地任务卡)。
+
 ## 安装和业务版本更新
 
 ```bash
@@ -41,6 +45,10 @@ python3 -I scripts/sync_skill.py --apply
 ```
 
 本地命令需要 Python 3.9+，读取飞书还需要已登录的 lark-cli。运行数据放在技能目录外。GEA 等无终端环境通过飞书连接器和工作区资料执行。更新 GitHub 或 Codex 不会自动发布 GEA 工作区技能。
+
+## 回到精简前的版本
+
+[2026.12.22.2](https://github.com/1ce404/unilever-daily-batch/tree/pre-optimize-2026.12.22.2) 对应 `e22a176`，已使用 MCP v2 并支持可选成片审核。保留当前连接器地址。干净的 Git 安装可依次执行 `git fetch origin tag pre-optimize-2026.12.22.2` 和 `git switch --detach pre-optimize-2026.12.22.2`。复制安装恢复该版本的安装快照。保留运行目录，回退期间暂停更新到 main。
 
 ## 回到迁移前的版本
 

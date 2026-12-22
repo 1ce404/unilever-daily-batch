@@ -6,7 +6,7 @@ brief 只解决生产安排：拆几份、各做几条、什么时候交、脚�
 
 1. 从 `config/<品牌>.json` 定位排期来源与产品，读取当期原文。只看总排期时 `overview.py --run $R --date YYYY-MM-DD` 报条数后停止，不连带写稿。
 2. 要生产时可用 `fetch_sources.py --config $C --run $R`，默认只拉当期排期；`parse_schedule.py --config $C --run $R --date YYYY-MM-DD` 拆空 brief。脚本合集到写稿阶段才用 `fetch_sources.py --scripts` 读取，历史稿仅按需 `--history`。
-3. 清扬按日、AHC 按周结构；力士 `daily_quota` 是历史配置，先核本次是否沿用。HC、多芬、力士沐浴无当期排期时只问本次产品、数量、日期和方向，不写回共享 `daily_quota`。本地可用 `parse_schedule.py --requests <本次需求.json>`，需求格式为行数组，每行含 `product_key / quantity / direction / delivery_date`，可带 `channel`。
+3. 清扬按日、AHC 按周结构；力士 `daily_quota` 是历史配置，先核本次是否沿用。HC、多芬、力士沐浴无当期排期时只问本次产品、数量、日期和方向，不写回共享 `daily_quota`。本地可用 `parse_schedule.py --requests <本次需求.json>`，需求格式为行数组，每行含 `product_key / quantity / direction / delivery_date`，可带 `channel / audience / selling_point`。
 4. 默认每 10 条一份，AHC 每 15 条一份，余量单列。产品、渠道、交期、原方向不同分别拆，同方向也不合并超量。普通 32 条 = 10+10+10+2；AHC 32 条 = 15+15+2。工具每轮生成上限与 brief 大小分开。
 
 ## 确认表
@@ -20,10 +20,10 @@ brief 只解决生产安排：拆几份、各做几条、什么时候交、脚�
 
 本地 `review_doc.py brief --config $C --run $R` 直接输出这个表，`approve-brief --brief <id> --by 用户 --note "<原话>"` 记录确认；无终端就在对话保留相同信息与用户原话。不为使用辅助命令再加确认。
 
-只问缺失的必要项，已明确的制作要求留在上下文、写稿时应用，不扩展 brief 字段。信息齐就交表。
+排期里的测试人群、测试卖点及指定结构随原行传给每份稿，不加到四列确认表。已知信息不再追问。信息齐就交表，不能因平台通用需求评估跳过客户的拆单确认。
 
 ## 确认后与局部修改
 
-用户确认表后，直接创建表中每份脚本的文案与画面条件，交脚本页和四列脚本表供对话调整。文案确认后再配资源并交配置确认，不在此时提前查音色、BGM或做包装规划。不要再次等待方案确认或“是否创建脚本”。具体建稿见 [mcp-flow.md](mcp-flow.md)。
+用户确认后直接按[写稿约定](writing.md)建对应初稿，交脚本页和四列脚本表。文案确认后再配资源并交配置确认，无需再问是否建稿。
 
 用户点名改稿即授权修改，绑定原脚本；只改日期更新安排，条数变化只重算受影响的行。其他已确认脚本和 demo 状态保留；新增或改变的脚本才重新确认。用户只要文字稿时交正文，不提交混剪生成。
