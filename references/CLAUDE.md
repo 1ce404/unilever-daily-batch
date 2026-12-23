@@ -4,10 +4,10 @@
 
 | 文件 | 本地保留的内容 |
 |---|---|
-| [platform.md](platform.md) | 服务端技能发现、按章节读取、执行与异常恢复 |
+| [platform.md](platform.md) | 服务端技能发现、按需选文件、执行与异常恢复 |
 | [brief.md](brief.md) | 当期排期、四列表、数量拆分和调整 |
 | [mcp-flow.md](mcp-flow.md) | 同批审核选择、续做、返工范围和本地记录 |
-| [writing.md](writing.md) | 共用产品口径、每稿差异、历史参考与任务卡 |
+| [writing.md](writing.md) | 共用产品口径、逐稿差异、本地摘取说明与历史参考 |
 | [qingyang-production.md](qingyang-production.md) | 清扬静帧、CR 动态、素材池、包装与命名 |
 | [presentation.md](presentation.md) | 素材选择、业务标签与不同宿主的预览方式 |
 | [delivery.md](delivery.md) | 按本批审核选择交付、分享、发布文案和抖音分发码 |

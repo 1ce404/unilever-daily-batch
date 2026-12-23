@@ -11,7 +11,7 @@
 url = "https://clipo-remix.tezign.com/mcp/v2"
 ```
 
-重新连接或新开会话。确认同一连接器提供 `list_skills`、`get_skill_files` 和 `execute`。只读验证可以说「列出 Remix 提供的技能，读混剪入口，告诉我本次应该读哪几节」。如果仍只见旧版独立工具，先刷新宿主连接。
+重新连接或新开会话。确认同一连接器提供 `list_skills`、`get_skill_files` 和 `execute`。只读验证可以说「列出 Remix 提供的技能，读混剪入口，告诉我写口播需要哪几个文件」。如果仍只见旧版独立工具，先刷新宿主连接。
 
 [技能入口](SKILL.md)只保留业务流程。每次开始平台工作时按[读取规则](references/platform.md)获取服务端的 `video-remix`。服务端更新普通动作、字段、模型、限制或分册内容时，下次读取即可使用。只有连接协议、业务规则、品牌例外、本地辅助命令或返回结果与本地记录的对应关系发生变化时，才需要检查本仓库。
 
@@ -29,7 +29,7 @@ url = "https://clipo-remix.tezign.com/mcp/v2"
 
 ## 批量写稿
 
-同产品本轮提示词共用一份。逐稿保留人群、测试卖点和结构，不给客户的四列确认表加列。只写指定稿时可以重复使用 `--brief`，需要历史产品资料和范本才加 `--history`。详见[写稿任务卡](references/writing.md#本地任务卡)。
+同一对话已读完整提示词后，`--rows-only` 只补每稿的产品、人群、卖点、结构和购买入口。独立任务卡按产品保留完整提示词，`--section` 可从本轮说明原文摘取适用章节。MCP 只收文件路径，选章节在本地完成。客户仍只确认四列。详见[写稿任务卡](references/writing.md#本地任务卡)。
 
 ## 安装和业务版本更新
 
@@ -46,9 +46,20 @@ python3 -I scripts/sync_skill.py --apply
 
 本地命令需要 Python 3.9+，读取飞书还需要已登录的 lark-cli。运行数据放在技能目录外。GEA 等无终端环境通过飞书连接器和工作区资料执行。更新 GitHub 或 Codex 不会自动发布 GEA 工作区技能。
 
-## 回到精简前的版本
+## 回退 Skill 并保留 MCP v2
 
-[2026.12.22.2](https://github.com/1ce404/unilever-daily-batch/tree/pre-optimize-2026.12.22.2) 对应 `e22a176`，已使用 MCP v2 并支持可选成片审核。保留当前连接器地址。干净的 Git 安装可依次执行 `git fetch origin tag pre-optimize-2026.12.22.2` 和 `git switch --detach pre-optimize-2026.12.22.2`。复制安装恢复该版本的安装快照。保留运行目录，回退期间暂停更新到 main。
+| 版本 | 对应功能 | Git 标签 |
+|---|---|---|
+| [2026.12.22.3](https://github.com/1ce404/unilever-daily-batch/tree/pre-final-2026.12.22.3) | 上一版，按产品共用写稿提示词 | `pre-final-2026.12.22.3` |
+| [2026.12.22.2](https://github.com/1ce404/unilever-daily-batch/tree/pre-optimize-2026.12.22.2) | 精简前，成片 AI 审核可选 | `pre-optimize-2026.12.22.2` |
+
+Git 安装在工作区干净时执行以下命令。复制安装恢复对应的安装快照。保留运行目录和连接器地址，回退期间暂停更新到 main。线上 MCP 仍用当前版本。
+
+```bash
+tag=pre-final-2026.12.22.3
+git fetch origin tag "$tag"
+git switch --detach "$tag"
+```
 
 ## 回到迁移前的版本
 

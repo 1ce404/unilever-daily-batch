@@ -97,7 +97,9 @@ class BatchCardTest(unittest.TestCase):
         self.assertLess(text.index('A人群'), text.index('B人群'))
         self.assertLess(text.index('B人群'), text.index('C人群'))
         for b in self.briefs:
-            block = brief_card.brief_requirements(b)
+            name = self.cfg['products'][b['product_key']]['full_name']
+            block = brief_card.brief_requirements(b, name)
+            self.assertIn(name, block.splitlines()[0])
             self.assertIn(block, text)
             for field in ('audience', 'selling_point', 'channel', 'delivery_date', 'direction', 'product_key'):
                 self.assertIn(b[field], block)
@@ -129,6 +131,54 @@ class BatchCardTest(unittest.TestCase):
             revised = brief_card.brief_requirements(dict(b, **{f: '新条件'}))
             self.assertIn('新条件', revised)
             self.assertNotIn(b[f], revised)
+
+    def test_same_conversation_only_supplies_selected_rows(self):
+        b = dict(self.briefs[1], store='指定店铺', channel='商品卡')
+        (self.run / 'briefs/B.json').write_text(json.dumps(b))
+        with patch.object(brief_card, 'platform_rules') as read, patch.object(brief_card, 'load_gold') as gold:
+            text = self.render('--rows-only', '--brief', 'B')
+            read.assert_not_called()
+            gold.assert_not_called()
+        for value in ['q产品', 'B人群', 'B卖点', '商品卡', '指定店铺', b['direction'], b['delivery_date']]:
+            self.assertIn(value, text)
+        for value in ['q原文', 'p产品', 'A人群', 'C人群']:
+            self.assertNotIn(value, text)
+
+    def test_rows_only_cannot_silently_discard_requested_context(self):
+        for extra in [('--history',), ('--section', 'guide.md', '说明')]:
+            with self.subTest(extra=extra), patch('sys.stderr', new=StringIO()), self.assertRaises(SystemExit):
+                self.render('--rows-only', *extra)
+
+    def test_local_sections_keep_nested_examples_and_full_product_prompts(self):
+        guide = self.run / 'guide.md'
+        section = '## 正文\n短句要求\n### 示例\n~~~text\n## 其他\n~~~\n补充说明'
+        guide.write_text('# 总览\n不附目录\n' + section + '\n## 配置\n不要加入\n## 时长\n估算方法')
+        text = self.render('--section', str(guide), '时长', '--section', str(guide), '正文',
+                           '--section', str(guide), '示例', '--section', str(guide), '正文')
+        self.assertIn(section, text)
+        for value in ['短句要求', '补充说明', '估算方法', 'p原文\np附注', 'q原文\nq附注']:
+            self.assertEqual(text.count(value), 1)
+        self.assertLess(text.index('短句要求'), text.index('估算方法'))
+        self.assertNotIn('不要加入', text)
+        self.assertNotIn('不附目录', text)
+
+    def test_changed_or_ambiguous_title_cannot_silently_drop_guidance(self):
+        guide = self.run / 'guide.md'
+        guide.write_text('## 现标题\n```\n## 旧标题\n```\n## 同名\n甲\n## 同名\n乙')
+        for name in ('旧标题', '同名', '标题'):
+            with self.subTest(name=name), patch('sys.stderr', new=StringIO()), self.assertRaises(SystemExit):
+                self.render('--section', str(guide), name)
+
+    def test_context_refreshes_and_cannot_mask_missing_product_prompt(self):
+        guide = self.run / 'guide.md'
+        args = ('--section', str(guide), '规则', '--brief', 'A')
+        guide.write_text('## 规则\n本轮内容')
+        self.assertIn('本轮内容', self.render(*args))
+        guide.write_text('## 规则\n替换内容')
+        self.assertNotIn('本轮内容', self.render(*args))
+        (self.run / 'platform/p-video_script_create.txt').unlink()
+        with self.assertRaises(SystemExit):
+            self.render(*args)
 
 
 if __name__ == '__main__':
